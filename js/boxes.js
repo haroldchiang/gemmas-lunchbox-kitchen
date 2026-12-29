@@ -106,7 +106,7 @@ const Boxes = (() => {
 
 // ================================================================ make your own lunchbox
 SCENES.boxes = { bg: 'bg_kitchen', music: 'plum', voice: ['bx_hello', 'bx_shape', 'bx_colour', 'bx_pattern', 'bx_charms'], async run(S) {
-  const B = Boxes, look = B.clean(Game.box), rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true });
+  const B = Boxes, look = B.clean(Game.box), rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true }); sides(S, rumi, pal);
   if (!B.shapes.includes((Game.box || {}).shape)) Object.assign(look, B.start('classic'), { pattern: 'plain' }); await Promise.all([B.load(look), ...B.shapes.map(n => B.pic('thumb_' + n))]);
   let cells = [], step = 0, drag = null, live = true, shake = 0;
   const lid = S.add(new Prop(null, 400, 300, { z: 20, w: 600, h: 410, shade: () => Shade.box({ look }), paint(g) { B.lid(g, live === 'charms' ? { ...look, charms: [], band: null } : look); if (live === 'charms') for (const c of look.charms) if (c !== (drag && drag.c)) B.charm(g, c.k, c.x, c.y, .8 * (c.big || 1), c.r); } }));

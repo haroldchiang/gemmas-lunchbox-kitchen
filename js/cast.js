@@ -110,7 +110,9 @@ class Actor {
       id, x, y, s, mood: 'calm', t: Math.random() * 9, flip: false, alpha: 1, seated: false,
       mouth: 0, mouthTo: 0, lookX: 0, lookY: 0, lookToX: 0, lookToY: 0, tilt: 0, tiltTo: 0,
       armL: .14, armR: .14, armLTo: .14, armRTo: .14, heat: 0, heatTo: 0, chew: 0, hopT: 0, hopH: 0,
-      squash: 0, squashV: 0, nod: 0, nodTo: 0, gest: null, rest: null, voiceT: 0, tongue: 0, puffed: 0, busy: false, blinkT: 1 + Math.random() * 3, blink: 0, hold: null, holdS: 1, waveT: 0,
+      squash: 0, squashV: 0, nod: 0, nodTo: 0, gest: null, rest: null, voiceT: 0, tongue: 0, puffed: 0, busy: false, blinkT: 1 + Math.random() * 3, blink: 0, waveT: 0,
+      // what the paws hold: hold paints it, holdW is half as wide as it is, and a full bowl (heavy) keeps both paws. up: 0 at the tummy, 1 at the mouth. gripL and gripR: 1 when that paw is at the food
+      hold: null, holdS: 1, holdW: 62, heavy: false, up: 0, gripL: 0, gripR: 0, onL: false, onR: false, wayL: 0, wayR: 0, front: 0,
       // what the personalities add
       lid: 0, lidTo: null, brow: 0, browTo: 0, spin: 0, lean: 0, tall: 0, chest: 0, jelly: 0, curl: 0, roll: 0, peep: false, bubble: 0, stones: 0, stoneT: 0, heart: 0, hat: 0, hatTo: 0, smirk: 0, ear: 0, earV: 0, idleT: 2 + Math.random() * 5, idles: true,
     });
@@ -129,6 +131,8 @@ class Actor {
   far(x, y, more = 0) { const dx = Math.abs(x - this.x) / (175 * this.k + 34 + more), dy = Math.abs(y - (this.y - 330 * this.k)) / (350 * this.k + 34 + more); return Math.max(dx, dy) <= 1 ? Math.hypot(dx, dy) : Infinity; }
   mid() { return { x: this.x, y: this.y - 400 * this.k }; }
   wobble() { return this.hop(26); }
+  // is this paw (-1 left, 1 right) already in the picture somewhere else, at a tool or at the front? Then it is not drawn here as well: a friend has two front legs
+  away(m) { return this.hidePaw === m || this.hidePaw === 2 || this.front > 1 || (this.front === 1 && m === (this.x > 400 ? -1 : 1)); }
   hop(h = 60) { this.hopT = 1; this.hopH = h; return this; }
   wave(sec = 1.4) { this.waveT = sec; return this; }
   // where the mouth is on the stage, for food and for little puffs of fire
@@ -147,11 +151,16 @@ class Actor {
     this.earV += (-this.ear * 120 - this.earV * 7 + (this.hopT > 0 ? -14 : 0)) * dt * (this.id === 'radish' ? 1 : 0); this.ear = clamp(this.ear + this.earV * dt, -.7, .7);
     { const q = 1 - Math.exp(-dt * 10); this.lid = lerp(this.lid, this.lidTo ?? (w.lid || 0), q); this.brow = lerp(this.brow, this.mood === 'grit' ? 1 : this.browTo, q); this.hat = lerp(this.hat, this.hatTo, q); }
     if (this.voiceT > 0) { this.voiceT -= dt; this.mouth = Math.max(this.mouth, .35 + .2 * Math.sin(this.t * 22)); }
+    // Paws at the food. A gesture never brings more paws: for a wave one of the two lets go until the gesture is over, and the other one keeps the food.
+    // It swings out and back past the cheek, not across the chest: an angle and the same angle plus a full turn look alike.
+    const e = this.gest; if (e && this.hold && !this.heavy && !e.paw) e.paw = this.armRTo > 1 ? 1 : this.armLTo > 1 ? -1 : 0;
+    for (const [n, m] of [['L', -1], ['R', 1]]) { const on = !!this.hold && !(e && e.paw === m), arm = 'arm' + n; if (on === this['on' + n]) continue; this['on' + n] = on; this['way' + n] = on || !this.hold ? 0 : TAU; if (on && this[arm] > .6) this[arm] -= TAU; else if (!on && this.hold && this[arm] < -.5) this[arm] += TAU; }
     const k = 1 - Math.exp(-dt * 11);
     for (const n of ['mouth', 'lookX', 'lookY', 'tilt', 'armL', 'armR', 'heat', 'nod']) {
       const to = this[n === 'lookX' ? 'lookToX' : n === 'lookY' ? 'lookToY' : n + 'To'];
       this[n] = lerp(this[n], to, n === 'heat' ? 1 - Math.exp(-dt * 2.5) : k);
     }
+    this.gripL = lerp(this.gripL, this.onL ? 1 : 0, k); this.gripR = lerp(this.gripR, this.onR ? 1 : 0, k); this.up = lerp(this.up, this.hold && this.rest ? clamp((-this.rest.armL - 1.2) / 1.1, 0, 1) : 0, k);
     if (this.chew > 0) this.chew = Math.max(0, this.chew - dt);
     if (this.waveT > 0) this.waveT = Math.max(0, this.waveT - dt);
     if (this.hopT > 0) { this.hopT = Math.max(0, this.hopT - dt * 2.3); if (!this.hopT) this.squashV = -3.2; }
@@ -160,17 +169,26 @@ class Actor {
     this.blink = this.blinkT < .16 ? Math.sin(this.blinkT / .16 * Math.PI) : 0;
   }
 
-  arm(g, side, a, len = .98) {
-    const im = ART[this.id + '_arm']; Shade.arm(g, this.id, side, a, .98, len);
-    g.save(); g.translate(side * 98, -270); if (side > 0) g.scale(-1, 1); g.rotate(a); im.draw(g, 0, 0, .98, len); g.restore();
+  // an arm hangs from the shoulder at (98, -270); one that holds food starts lower, at the elbow
+  arm(g, side, a, len = .98, x = 98, y = -270) {
+    const im = ART[this.id + '_arm']; Shade.arm(g, this.id, side, a, .98, len, x, y);
+    g.save(); g.translate(side * x, y); if (side > 0) g.scale(-1, 1); g.rotate(a); im.draw(g, 0, 0, .98, len); g.restore();
+  }
+  // both paws at the food: the elbow is at the side of the body and the arm ends exactly where the paw holds the food, so that a friend never has more than two front legs
+  holding(g, aL, aR) {
+    const u = this.up, y = lerp(-262, -352, u), LONG = 156, W = this.holdW, paws = [];
+    for (const m of [-1, 1]) {
+      const q = m < 0 ? this.gripL : this.gripR, free = m < 0 ? aL : aR, way = m < 0 ? this.wayL : this.wayR, ex = Math.max(lerp(126, 114, u), W + 40), ey = lerp(-176, -214, u), dx = W - ex, dy = y + 26 - ey;
+      const a = lerp(free, Math.atan2(dx, dy) + way, q), len = lerp(.98, Math.hypot(dx, dy) / LONG, q), x = lerp(98, ex, q), h = lerp(-270, ey, q); this.arm(g, m, a, len, x, h); if (q > .5) paws.push([m, x + Math.sin(a) * LONG * len, h + Math.cos(a) * LONG * len, Math.min(1, (q - .5) * 4)]);
+    }
+    for (const [m, x, h, o] of paws) { g.save(); g.globalAlpha *= o; g.translate(m * x, h); g.rotate(m * -.5); ART[this.id + '_paw'].draw(g, 0, 0, .5); g.restore(); }
   }
 
   draw(g) {
-    const c = CAST[this.id], hop = this.hopT > 0 ? Math.sin((1 - this.hopT) * Math.PI) * this.hopH : 0;
+    const c = CAST[this.id], hop = this.hopT > 0 ? Math.sin((1 - this.hopT) * Math.PI) * this.hopH * (this.front || this.hidePaw ? .35 : 1) : 0;      // only a small hop while the paws are at work
     if (['head', 'body', 'arm', 'paw', 'tail', 'eye'].some(n => !ART[this.id + '_' + n])) return;                                          // still loading
     const w = MANNERS[this.id] || {}, br = Math.sin(this.t * (w.breath || 2.1)) * .011 - this.jelly, sq = this.squash - this.tall, k = this.k;
-    const busy = m => this.hidePaw === m || this.hidePaw === 2; let aL = busy(-1) ? .14 : this.armL, aR = busy(1) ? .14 : this.armR;      // the arm that holds a tool is drawn by the kitchen
-    if (this.waveT > 0) aR = 2.45 + Math.sin(this.t * 13) * .28;
+    let aL = this.away(-1) ? .14 : this.armL, aR = this.away(1) ? .14 : this.waveT > 0 ? 2.45 + Math.sin(this.t * 13) * .28 : this.armR;      // the arm that holds a tool is drawn by the kitchen
     g.save(); g.globalAlpha *= this.alpha; g.translate(this.x, this.y); g.scale(this.flip ? -k : k, k);
     if (!Shade.actor(g, this, hop) && !this.noShadow) { g.fillStyle = 'rgba(60,34,16,.2)'; g.beginPath(); g.ellipse(0, -4, 176 - hop * .5, 24, 0, 0, TAU); g.fill(); }
     const duck = this.counter ? this.curl : 0, ball = this.counter ? 0 : this.curl;                                                        // Bramble curls up, or ducks behind the worktop
@@ -180,16 +198,15 @@ class Actor {
     // tail
     if (!this.noTail) { g.save(); g.translate(c.tail[0], c.tail[1]); g.rotate(c.tail[2] + Math.sin(this.t * 1.7) * .09 * (w.sway || 1)); ART[this.id + '_tail'].draw(g, 0, 0, .92); g.restore(); }
     g.save(); g.scale(1 - br + this.chest * .03, 1 + br); ART[this.id + '_body'].draw(g, 0, 0); g.restore();
-    const front = [aL < -1.2, aR < -1.2];
-    if (!front[0]) this.arm(g, -1, aL + Math.sin(this.t * 2.1) * .02);
-    if (!front[1]) this.arm(g, 1, aR + Math.sin(this.t * 2.1 + 1) * .02);
-    this.head(g, c, br);
-    if (front[0]) this.arm(g, -1, aL, this.hold ? .8 : .98);
-    if (front[1]) this.arm(g, 1, aR, this.hold ? .8 : .98);
-    if (this.hold) {
-      const lift = clamp((-aL - 1.2) / 1.1, 0, 1), y = lerp(-262, -352, lift);
-      g.save(); g.translate(0, y); g.scale(this.holdS, this.holdS); this.hold(g); g.restore();
-      for (const m of [-1, 1]) { g.save(); g.translate(m * 62, y + 26); g.rotate(m * -.5); ART[this.id + '_paw'].draw(g, 0, 0, .5); g.restore(); }
+    if (this.hold || Math.max(this.gripL, this.gripR) > .02) {
+      this.head(g, c, br); if (this.hold) { g.save(); g.translate(0, lerp(-262, -352, this.up)); g.scale(this.holdS, this.holdS); this.hold(g); g.restore(); } this.holding(g, aL, aR);
+    } else {
+      const front = [aL < -1.2, aR < -1.2];
+      if (!front[0]) this.arm(g, -1, aL + Math.sin(this.t * 2.1) * .02);
+      if (!front[1]) this.arm(g, 1, aR + Math.sin(this.t * 2.1 + 1) * .02);
+      this.head(g, c, br);
+      if (front[0]) this.arm(g, -1, aL);
+      if (front[1]) this.arm(g, 1, aR);
     }
     this.extras(g);
     g.restore();

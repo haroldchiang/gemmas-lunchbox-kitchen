@@ -50,13 +50,13 @@ const Shade = (() => {
   // drawn in the friend's own space, before the friend: on the wall behind the worktop, or along the ground
   function actor(g, a, hop) {
     if (off) return false; const m = friend(a.id), ball = a.counter ? 0 : a.curl; if (!m) return false; const fl = a.flip ? -1 : 1;
-    if (a.counter) { g.save(); g.globalAlpha *= a.scene && a.scene.bg && OPEN.test(a.scene.bg) ? .13 : .24; g.translate(34 * fl, 20 - hop * .8 + a.curl * 168); g.rotate(a.lean); g.drawImage(m.c, -m.ax, -m.ay, m.w, m.h); g.restore(); return true; }
+    if (a.counter) { if (a.noShadow) return true; g.save(); g.globalAlpha *= a.scene && a.scene.bg && OPEN.test(a.scene.bg) ? .13 : .24; g.translate(34 * fl, 20 - hop * .8 + a.curl * 168); g.rotate(a.lean); g.drawImage(m.c, -m.ax, -m.ay, m.w, m.h); g.restore(); return true; }
     if (a.noShadow) return true; const k = 1 - Math.min(.4, hop / 400); g.save(); g.globalAlpha *= .42 * k; g.translate(fl * (10 + hop * .5), 2); g.transform(fl * (1 + ball * .1), 0, -.62 * (1 - ball * .5), .3 * (1 - ball * .55), 0, 0); g.drawImage(m.c, -m.ax, -m.ay, m.w, m.h); g.restore();
     spot(g, fl * 14, -2, (232 - hop * .5) * k, 46 * k, .72 * k); return true;
   }
   const OUT = /garden|picnic|seaside/, OPEN = /night_market|italian_courtyard|river_market|seaside|veranda|garden|picnic/;
   // the arm's own shadow on the body, and the paws on the edge of the worktop
-  const arm = (g, id, side, a, sx, sy) => { const m = !off && of(id + '_arm'); if (!m) return; g.save(); g.globalAlpha *= .26; g.translate(side * 98 + 9, -258); if (side > 0) g.scale(-1, 1); g.rotate(a); g.drawImage(m.c, -m.ax * sx, -m.ay * sy, m.w * sx, m.h * sy); g.restore(); };
+  const arm = (g, id, side, a, sx, sy, x = 98, y = -270) => { const m = !off && of(id + '_arm'); if (!m) return; g.save(); g.globalAlpha *= .26; g.translate(side * x + 9, y + 12); if (side > 0) g.scale(-1, 1); g.rotate(a); g.drawImage(m.c, -m.ax * sx, -m.ay * sy, m.w * sx, m.h * sy); g.restore(); };
 
   // ---- the room, painted once behind everything: warm light from the upper left, and shade at the lower right and where the wall meets the worktop
   function room(g, S) {

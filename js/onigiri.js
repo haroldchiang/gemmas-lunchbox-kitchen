@@ -80,27 +80,44 @@ const SCENES = {};
 
 // ================================================================ opening picture
 SCENES.title = { bg: 'bg_garden', music: 'morning', async run(S) {
+  Game.chosen = false; Friends.load(FRIENDS);
   const cast = ALL.map((id, i) => S.actor(id, 0, 610, .62, { z: i === 1 || i === 2 ? 3 : 2 })); S.place = () => { const d = View.wide ? 236 : 196; cast.forEach((a, i) => a.pose({ x: 400 + (i - 1.5) * d, y: View.wide ? 612 : 640, s: View.wide ? .64 : .56 })); }; S.place(); cast.forEach(a => a.setRest({ armL: .14, armR: .14, mood: 'calm' }));
   UI.show('play'); let n = 0; S.every(2.1, () => { const a = cast[n++ % 4]; a.act(pick(['wave', 'cheer', 'wave', 'giggle'])); });
   await new Promise(ok => { UI.onPlay = ok; }); UI.hide('play'); Sound.sfx('choose'); cast.forEach((a, i) => S.wait(i * .12).then(() => S.react(a, 'happy', { quiet: i > 1 }))); await S.wait(.9); return 'meet';
 } };
 
 // ================================================================ who shall we cook for?
-SCENES.meet = { bg: 'bg_garden', music: 'morning', voice: ['welcome', 'dreams', 'hungry_plum', 'hungry_pickle', 'hungry_toast', 'plum', 'pickle', 'toast', 'onigiri'], async run(S) {
-  Game.after = null; Game.made = false; if (Game.box) Boxes.load(Game.box); else Boxes.pic('thumb_' + Boxes.presets[0].shape); await stickerBook; const W = wishes(), cast = CATS.map((id, i) => { const a = S.actor(id, 0, 700, .7, { z: i === 1 ? 4 : 3 }); a.dish = W[id]; a.wish = S.add(new Prop(null, 0, 0, { z: 8, s: 0, w: 170, h: 170, bob: 5, paint(g) { wishBubble(g, a.dish, FILLING[id], i); } })); return a; });
-  const book = S.add(new Prop(null, 0, 0, { z: 9, w: 170, h: 124, paint: bookPaint })), bento = S.add(new Prop(null, 0, 0, { z: 9, w: 190, h: 136, paint: bentoPaint }));
-  S.place = () => { const d = View.wide ? 290 : 262, s = View.wide ? .76 : .66; cast.forEach((a, i) => { a.pose({ x: 400 + (i - 1) * d, y: 716, s }); a.wish.x = a.x + 6; a.wish.y = Math.max(View.T + 92, 716 - 640 * s - 66); }); book.x = View.wide ? View.R - 104 : 520; bento.x = View.wide ? View.L + 108 : 280; book.y = bento.y = View.wide ? 676 : Math.min(View.B - 70, 800); }; S.place();
-  if (!Game.met) { Game.met = true; S.say('welcome'); for (let i = 0; i < 3; i++) { await S.wait(.45); S.react(cast[i], 'hello', { vol: .8 }); } await S.wait(2.6); } else { cast.forEach((a, i) => S.wait(i * .3).then(() => S.react(a, 'hello', { vol: .7 }))); await S.wait(.8); }
-  cast.forEach((a, i) => S.wait(i * .22).then(() => { Sound.sfx('pop', { rate: 1 + i * .12 }); S.to(a.wish, { s: 1 }, .5, Ease.back); })); await S.wait(.7);
-  S.ask('dreams'); let n = 0; const beat = S.every(1.7, () => { cast[n++ % 3].hop(24); }), a = await S.tapOn([...cast, book, bento], { hint: cast[1] }); beat.stop(); Sound.sfx('choose');
-  if (a === book) { S.stars(book.x, book.y, 12); book.squish(3); Game.friend = pick(CATS); cast.forEach(c => c.act('clap')); await S.wait(.5); return 'menu'; }
-  if (a === bento) { S.stars(bento.x, bento.y, 12); bento.squish(3); Game.friend = pick(CATS); cast.forEach(c => c.act('clap')); await S.wait(.5); return 'boxes'; }
-  Game.friend = a.id; Game.dish = a.dish; Game.filling = FILLING[a.id]; const rice = a.dish === 'onigiri', loading = rice ? null : withDish(a.dish); if (loading) loading.catch(() => {}); S.react(a, 'happy'); S.stars(a.x, a.y - 420 * a.s, 14); S.hearts(a.x, a.y - 600 * a.s, 5); for (const b of cast) if (b !== a) { b.act('clap', { sec: 2 }); S.to(b.wish, { s: 0 }, .35, Ease.in); }
-  S.to(a.wish, { s: 1.22 }, .5, Ease.back); await S.say(rice ? a.id : 'hungry_' + a.id); await loading; S.react(a, 'purr'); await S.say(rice ? 'onigiri' : a.dish + ':intro'); return rice ? 'gather' : 'find';
+// All eight friends wait at the garden fence, four behind it and four in front. The one that the child taps comes forward and dreams of three dishes.
+const AT_FENCE = [['pickle', 'radish', 'boba', 'toast'], ['plum', 'pip', 'bramble', 'sesame']];
+async function chooseFriend(S) {
+  const rows = AT_FENCE.map((ids, r) => ids.map(id => S.actor(id, 0, 0, .54, { z: r ? 3 : 1, counter: !r, noShadow: !r }))), all = rows.flat(), line = Game.met ? 'all_here' : 'welcome'; Game.met = true;
+  S.place = () => { const w = View.wide, d = w ? Math.min(264, (View.vw - 240) / 3.5) : 176; rows.forEach((l, r) => l.forEach((a, i) => a.pose({ x: 400 + (i - 1.5) * d + (r ? d : -d) / 4, y: r ? w ? 750 : Math.min(View.B - 24, 800) : w ? 590 : 580, s: w ? r ? .53 : .55 : .5 }))); }; S.place();
+  let open = true, n = 0; S.wait(.2).then(() => S.say(line)).then(() => { if (open) S.ask('choose'); }); all.forEach((a, i) => S.wait(.35 + (i * 3 % 8) * .32).then(() => { if (open) S.react(a, 'hello', { vol: .45, quiet: i % 2 > 0 }); }));
+  const beat = S.every(1.3, () => { const a = all[n++ * 3 % 8]; if (S.t > 4 && !a.gest) a.hop(26); }), a = await S.tapOn(all, { hint: { mid: () => all[(S.t / 1.5 | 0) * 3 % 8].mid() } }); open = false; beat.stop();
+  Game.friend = a.id; Game.filling = FILLING[a.id]; S.line = null; Sound.sfx('choose'); S.stars(a.x, a.y - 420 * a.k, 14); S.hearts(a.x, a.y - 600 * a.k, 5); S.react(a, 'happy'); const others = all.filter(b => b !== a); for (const b of others) b.act('clap', { sec: 1.4 }); const said = S.say('hungry_' + a.id); await S.wait(.85);
+  // the others make room: they duck behind the fence, or hop away over the lawn
+  S.place = null; const gone = Promise.all(others.map(b => { b.idles = false; if (b.counter) { b.noPaws = true; return S.to(b, { y: b.y + 340 }, .5, Ease.in); } const hop = S.every(.3, () => b.hop(34)); return S.to(b, { x: b.x + (b.x < 400 ? -1 : 1) * 900 }, .95, Ease.in).then(() => hop.stop()); })).then(() => { S.drop(others); Friends.join(a.id); });
+  const p = dreamer(); if (a.counter) { a.noPaws = true; a.act('cheer', { plain: true }); await S.to(a, { y: 440 }, .22, Ease.out); a.counter = false; S.layer(a, 4); Sound.sfx('hop', { vol: .6 }); await S.arc(a, p.x, p.y, .6, 130, { s: p.s }); a.noPaws = a.noShadow = false; a.squashV = -3; } else { S.layer(a, 4); Sound.sfx('hop', { vol: .6 }); a.hop(90); await S.to(a, p, .55); }
+  await gone; return { a, said };
+}
+const dreamer = () => View.wide ? { x: 400, y: 744, s: .62 } : { x: 400, y: Math.min(View.B - 30, 806), s: .72 };                    // where the friend who was chosen stands
+SCENES.meet = { bg: 'bg_garden', music: 'morning', async run(S) {
+  const back = Game.chosen; Game.chosen = false; Game.after = null; Game.made = false; if (Game.box) Boxes.load(Game.box); else Boxes.pic('thumb_' + Boxes.presets[0].shape); await stickerBook; S.prop('garden_fence', 400, 450, { z: .5, shade: 0 });
+  const { a, said } = back ? { a: S.actor(Game.friend, 400, 744, .62, { z: 4 }) } : await chooseFriend(S);
+  // three dreams, and beside them the picture menu with every dish and the table for decorating a lunchbox
+  const dreams = Friends.dreams(a.id).map((dish, i) => S.add(new Prop(null, 0, 0, { z: 8, s: 0, w: 210, h: 164, bob: 5, dish, paint(g) { dreamBubble(g, dish, Game.filling, i); } })));
+  const book = S.add(new Prop(null, 0, 0, { z: 9, s: 0, w: 170, h: 124, paint: bookPaint })), bento = S.add(new Prop(null, 0, 0, { z: 9, s: 0, w: 190, h: 136, paint: bentoPaint }));
+  S.place = () => { const w = View.wide; a.pose(dreamer()); dreams.forEach((q, i) => { q.x = 400 + (i - 1) * (w ? 318 : 264); q.y = w ? i === 1 ? 116 : 178 : Math.max(View.T + 190, 20) + (i === 1 ? -40 : 30); }); book.x = w ? View.R - 104 : 690; bento.x = w ? View.L + 108 : 112; book.y = bento.y = w ? 676 : Math.min(View.B - 70, 806); }; S.place();
+  a.setRest({ mood: 'calm', lookY: -1 }); dreams.forEach((q, i) => S.wait(i * .22).then(() => { Sound.sfx('pop', { rate: 1 + i * .12 }); S.to(q, { s: View.wide ? 1.3 : 1.14 }, .5, Ease.back); })); for (const q of [book, bento]) S.wait(.7).then(() => S.to(q, { s: 1 }, .45, Ease.back));
+  let open = true, n = 0; Promise.resolve(said).then(() => { if (open) S.ask('dreams'); }); const beat = S.every(1.7, () => dreams[n++ % 3].wobble(.6)), got = await S.tapOn([...dreams, book, bento], { hint: { mid: () => dreams[(S.t / 1.6 | 0) % 3].mid() } }); open = false; beat.stop(); Sound.sfx('choose'); S.stars(got.x, got.y, 14); S.line = null;
+  if (got === book || got === bento) { got.squish(3); a.act('clap'); Game.chosen = got === bento; await S.wait(.5); return got === book ? 'menu' : 'boxes'; }
+  Game.dish = got.dish; const rice = got.dish === 'onigiri', loading = rice ? null : withDish(got.dish); if (loading) loading.catch(() => {}); S.react(a, 'happy'); S.hearts(a.x, a.y - 600 * a.k, 5); for (const q of dreams) if (q !== got) S.to(q, { s: 0 }, .35, Ease.in); S.to(got, { s: got.s * 1.18 }, .5, Ease.back);
+  if (rice) await S.say(a.id); else { await S.wait(.4); await loading; } S.react(a, 'purr'); await S.say(rice ? 'onigiri' : got.dish + ':intro'); return rice ? 'gather' : 'find';
 } };
-function wishBubble(g, dish, f, i) {
-  g.save(); g.shadowColor = 'rgba(90,60,30,.28)'; g.shadowBlur = 12; g.shadowOffsetY = 5; g.fillStyle = 'rgba(255,253,247,.96)'; g.beginPath(); g.ellipse(0, 0, 104, 80, 0, 0, TAU); g.moveTo(-7, 92); g.ellipse(-20, 92, 13, 11, 0, 0, TAU); g.moveTo(-21, 116); g.ellipse(-28, 116, 7, 6, 0, 0, TAU); g.fill(); g.restore(); g.strokeStyle = ['#b48ad8', '#5fa7c4', '#dba33c'][i]; g.lineWidth = 4; g.beginPath(); g.ellipse(0, 0, 97, 73, 0, 0, TAU); g.stroke();
-  const a = ART['sticker_' + dish]; if (dish === 'onigiri' || !a) onigiri(g, 0, 50, f, .42); else a.draw(g, 0, 0, Math.min(152 / a.w, 112 / a.h)); if (dish === 'onigiri' ? f === 'mentaiko' : (dishInfo(dish) || {}).spicy === true) ART.fx_flame.draw(g, 74, 44, .36);
+// a dream: small bubbles lead from it to the friend below, who stands in the middle (i is 0 for the left one, 1 and 2)
+function dreamBubble(g, dish, f, i) {
+  const m = 1 - i; g.save(); g.shadowColor = 'rgba(90,60,30,.28)'; g.shadowBlur = 12; g.shadowOffsetY = 5; g.fillStyle = 'rgba(255,253,247,.96)'; g.beginPath(); g.ellipse(0, 0, 104, 80, 0, 0, TAU); for (const [x, y, r] of m ? [[74, 78, 13], [100, 102, 9], [118, 122, 5.5]] : [[0, 97, 13], [4, 121, 9], [0, 140, 5.5]]) { g.moveTo((m || 1) * x + r, y); g.ellipse((m || 1) * x, y, r, r * .85, 0, 0, TAU); } g.fill(); g.restore(); g.strokeStyle = ['#b48ad8', '#5fa7c4', '#dba33c'][i]; g.lineWidth = 4; g.beginPath(); g.ellipse(0, 0, 97, 73, 0, 0, TAU); g.stroke();
+  const a = ART['sticker_' + dish]; if (dish === 'onigiri' || !a) onigiri(g, 0, 50, f, .42); else a.draw(g, 0, 0, Math.min(166 / a.w, 122 / a.h)); if (dish === 'onigiri' ? f === 'mentaiko' : (dishInfo(dish) || {}).spicy === true) ART.fx_flame.draw(g, 74, 44, .36);
 }
 // the way to the decorating table: the child's own lunchbox, or a plain one, with a paintbrush
 function bentoPaint(g, p) {

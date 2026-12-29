@@ -58,7 +58,7 @@ const Mealtime = (() => {
   const kOf = a => a.k || a.s, mouth = a => { const h = a.mouthAt(); return { x: h.x, y: h.y + (a.nod || 0) * kOf(a) }; };
   const NAMES = ['meal_napkin', 'meal_water', 'meal_camera', 'meal_plate', 'meal_tray'];
   const needArt = () => need([...NAMES, 'spoon', 'fork', 'chopsticks', 'milk', 'tomato']);
-  const holding = (M, a) => { a.busy = true; if (!a.bites) a.bites = 0; a.hold = g => { g.save(); g.translate(0, 74); M.food(g, a.bites); g.restore(); }; a.setRest({ armL: -2.72, armR: -2.72, mood: 'calm' }); };
+  const holding = (M, a) => { a.busy = true; if (!a.bites) a.bites = 0; a.hold = g => { g.save(); g.translate(0, 74); M.food(g, a.bites); g.restore(); }; a.heavy = !!BOWL[M.id]; a.holdW = M.id === 'elote' ? 45 : 62; a.setRest({ armL: -2.72, armR: -2.72, mood: 'calm' }); };
   const empty = a => { a.hold = null; a.busy = true; a.setRest({ mood: 'calm' }); };
   // food in slices: one slice goes with every portion, and Rumi brings more when there are not enough
   const take = M => { const d = M.dish; if (d.left === undefined) return; if (!d.left) d.left = d.all; d.left--; };
@@ -129,7 +129,7 @@ const Mealtime = (() => {
       const { S } = M, a = guest(M), back = clear(M); holding(M, a); a.bites = 0; await lean(M, a); a.setRest({ armL: -1.45, armR: -1.45, mood: 'calm' }); let t = 0, open = 0, easy = 0, miss = 0, stop = false, wide = false; const star = thing(S, 0, 0, 1, 1, 29, g => starSpot(g, S.t, 48), { a: 0 });
       a.tick = dt => { if (stop) return; t += dt; const k = (t % 3.5) / 3.5; open = wide ? Math.min(1, open + dt * 4) : bumpy(k, .16, .29, .88 + easy, .97); a.mouthTo = open * 1.05; a.mood = open > .5 ? 'wow' : 'calm'; const m = mouth(a); star.x = m.x + 150 * kOf(a); star.y = m.y - 10; star.a = open > .72 ? 1 : 0; }; S.ask('meal_chomp');
       for (;;) { await S.tapOn([a, star], { hint: { mid: () => mouth(a) } }); if (open > .35) break; miss++; easy = Math.min(.08, easy + .04); Sound.sfx('snap', { vol: .6, rate: 1.3 }); a.hop(22); S.noise(a, 'giggle', .6); t = .35; if (miss > 2) { wide = true; const r = M.cast.find(q => q.id === 'rumi'); if (r) { r.act('nod'); S.noise(r, 'happy', .6); } S.line = null; await S.say('help_bite'); break; } await S.say('meal_chomp_miss'); S.line = 'meal_chomp'; }
-      stop = true; a.tick = null; S.drop(star); S.line = null; a.mouthTo = 1; a.armLTo = a.armRTo = -2.72; await S.wait(.2); a.setRest({ armL: -2.72, armR: -2.72, mood: 'calm' }); a.bites = 1; yum(M, a); noise(M); S.stars(a.x, mouth(a).y, 10); await S.say('meal_chomp_done'); await back(); await home(M);
+      stop = true; a.tick = null; S.drop(star); S.line = null; a.mouthTo = 1; a.rest.armL = a.rest.armR = -2.72; await S.wait(.2); a.setRest({ armL: -2.72, armR: -2.72, mood: 'calm' }); a.bites = 1; yum(M, a); noise(M); S.stars(a.x, mouth(a).y, 10); await S.say('meal_chomp_done'); await back(); await home(M);
     },
 
     // ================================================================ moments between two bites
@@ -193,7 +193,7 @@ const Mealtime = (() => {
   };
 
   async function drink(M, cups, pic) {
-    const { S, cast } = M; await Promise.all(cups.map((m, i) => S.arc(m, cast[i].x, cast[i].y - 300 * cast[i].s, .5, 60, { s: .5, r: 0 }).then(() => { S.drop(m); const a = cast[i]; a.full = 1; a.hold = g => pic === 'milk' ? milkGlass(g, a.full) : waterCup(g, a.full); a.setRest({ armL: -2.72, armR: -2.72, mood: 'yum' }); S.to(a, { full: .06 }, pic === 'milk' ? 2 : 1.3); })));
+    const { S, cast } = M; await Promise.all(cups.map((m, i) => S.arc(m, cast[i].x, cast[i].y - 300 * cast[i].s, .5, 60, { s: .5, r: 0 }).then(() => { S.drop(m); const a = cast[i]; a.full = 1; a.hold = g => pic === 'milk' ? milkGlass(g, a.full) : waterCup(g, a.full); a.heavy = false; a.holdW = pic === 'milk' ? 54 : 60; a.setRest({ armL: -2.72, armR: -2.72, mood: 'yum' }); S.to(a, { full: .06 }, pic === 'milk' ? 2 : 1.3); })));
     Sound.sfx('gulp', { gap: 0 }); S.wait(.85).then(() => Sound.sfx('gulp')); cast.forEach(a => { a.heatTo = 0; a.spicy = 0; }); await S.wait(pic === 'milk' ? 2.1 : 1.5); cast.forEach(a => { a.hold = null; a.setRest({ mood: 'calm' }); a.settle(); a.act('tummy'); }); S.noise(cast[1], 'purr');
   }
   async function chilli(M) {

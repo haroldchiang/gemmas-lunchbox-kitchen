@@ -84,7 +84,7 @@ function armFor(S, who, tool, grip, other) {
     g.save(); g.globalAlpha *= tool.a; for (let i = N - 1; i >= 0; i--) { const [x, y] = P(.03 + .97 * i / N), [u, v] = P(.03 + .97 * (i + 1) / N), d = Math.hypot(u - x, v - y); g.save(); g.translate(x, y); g.rotate(Math.atan2(v - y, u - x) - Math.PI / 2); g.drawImage(R.img, 0, i * h, R.img.width, Math.min(h * 1.3, R.img.height - i * h), -w / 2, 0, w, d * Math.min(1.3, N - i)); g.restore(); } g.restore();
   } }));
   const paw = S.add(new Prop(null, 0, 0, { z: tool.z + .4, w: 1, h: 1, paint(g) { if (tool.a < .01) return; const q = place(); g.save(); g.globalAlpha *= tool.a; if (other) Shade.spot(g, q.gx + 9, q.gy + 15, 62, 36, .5); g.translate(q.gx, q.gy); g.rotate(q.a); g.scale(s, s); g.beginPath(); g.rect(-140, -130, 280, 236); g.clip(); M.draw(g, 0, 0); g.restore(); } }));
-  who.hidePaw = other ? 2 : -side; return [limb, paw];
+  who.hidePaw = other ? 2 : -side; who.holds = tool; return [limb, paw];
 }
 // the hands for one step: they follow the finger, or press when it taps
 function makeHands(S, step, K) {
@@ -108,7 +108,8 @@ function makeHands(S, step, K) {
   }
   H.to = (x, y) => { H.x = x; H.y = y; H.look(x, y); };
   H.press ||= async (x, y) => { H.to(x, y - (H.lift || 0)); await S.wait(.07); H.to(x, y); await S.wait(.09); };
-  H.end = () => { who.hidePaw = 0; if (H.other) S.to(H.other, { a: 0 }, .18); for (const o of H.all) o.tick = null; const gone = H.all.filter(o => o.pic), rest = H.all.filter(o => !o.pic); return Promise.all(gone.map(o => S.to(o, GRIP[o.pic] || o.grab ? { x: 400 + side * 620, y: 330, a: 0 } : { y: o.y + 640 }, .42, Ease.in))).then(() => S.drop(gone, rest)); };
+  // the paws are back on the worktop only when the long arms have gone
+  H.end = () => { const held = who.holds; if (H.other) S.to(H.other, { a: 0 }, .18); for (const o of H.all) o.tick = null; const gone = H.all.filter(o => o.pic), rest = H.all.filter(o => !o.pic); return Promise.all(gone.map(o => S.to(o, GRIP[o.pic] || o.grab ? { x: 400 + side * 620, y: 330, a: 0 } : { y: o.y + 640 }, .42, Ease.in))).then(() => { S.drop(gone, rest); if (who.holds === held) who.hidePaw = 0; }); };
   return H;
 }
 
@@ -318,7 +319,7 @@ async function stickerTime(S, cast, kind) {
   // the child slides it to the star, in the next free place on the lid
   const i = top.stuck.length % 8, [x, y, r] = Boxes.spots(look)[i], spot = { x: 400 + x * K, y: 590 + y * K }; S.ask('sticker'); await S.dragTo([st], { to: { ...spot, rx: 104, ry: 88 } }); S.line = null; S.layer(st, 44); await S.to(st, { ...spot, s: lidStick(kind) * K, r }, .24, Ease.out); S.drop(st); top.stuck = [...top.stuck, kind]; Game.stickers.push(kind); Save.write(); Sound.sfx('sticker'); S.stars(spot.x, spot.y, 10); top.squish(3); Sound.sfx('fanfare'); cast.forEach((a, k) => S.wait(k * .1).then(() => S.react(a, 'happy', { quiet: k > 1 })));
   for (let k = 0; k < 40; k++) S.wait(k * .03).then(() => S.puff(pick(['fx_star', 'fx_heart', 'fx_petal']), rand(View.L, View.R), View.T - 20, { vy: rand(120, 260), vx: rand(-40, 40), vr: rand(-4, 4), life: 3.4, s: rand(.4, .8), z: 70 })); await S.wait(1.6);
-  await S.to(top, { x: 236 }, .5, Ease.io); UI.show('again'); S.ask('again'); S.every(2.4, () => pick(cast).act(pick(['wave', 'cheer', 'clap', 'giggle']))); await new Promise(ok => { UI.onPlay = ok; }); UI.hide('again'); Sound.sfx('choose'); return 'meet';
+  await S.to(top, { x: 236 }, .5, Ease.io); UI.show('again'); S.ask('again'); Friends.load(FRIENDS); S.every(2.4, () => pick(cast).act(pick(['wave', 'cheer', 'clap', 'giggle']))); await new Promise(ok => { UI.onPlay = ok; }); UI.hide('again'); Sound.sfx('choose'); return 'meet';
 }
 
 // ================================================================ the picture menu: every dish on a few pages
@@ -337,10 +338,3 @@ SCENES.menu = { bg: 'bg_pantry', music: 'twinkle', voice: ['menu', 'menu_more'],
 } };
 // load a dish, with the little pot on the screen if the network is slow
 async function withDish(id) { const slow = setTimeout(() => el('load').classList.remove('gone'), 1500); try { await Dishes.load(id); } finally { clearTimeout(slow); el('load').classList.add('gone'); } }
-
-// three wishes for three cats: dishes that have not been cooked yet come first, and Toast hopes for something spicy
-function wishes() {
-  const all = ['onigiri', ...MENU.map(m => m.id)], few = Math.min(...all.map(i => Game.cooked[i] || 0)), pool = all.filter(i => (Game.cooked[i] || 0) === few && !(Game.seen || []).includes(i)), from = pool.length >= 3 ? pool : all, take = f => { const c = from.filter(i => !out.includes(i) && (!f || f(i))), i = pick(c.length ? c : all.filter(q => !out.includes(q))); out.push(i); return i; }, out = [];
-  if (!Object.keys(Game.cooked).length && !Game.seen) { Game.seen = ['ramen', 'onigiri', 'mapo_tofu']; return { plum: 'ramen', pickle: 'onigiri', toast: 'mapo_tofu' }; }
-  const hot = i => i === 'onigiri' || (dishInfo(i) || {}).spicy, w = { toast: take(hot), plum: take(i => i === 'onigiri' || (dishInfo(i) || {}).spicy !== true), pickle: take(i => (dishInfo(i) || {}).spicy !== true) }; Game.seen = [...(Game.seen || []), ...out].slice(-18); return w;
-}
