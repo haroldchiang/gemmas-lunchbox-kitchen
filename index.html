@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Gemma's lunchbox kitchen</title>
+<meta name="claude:search" content="A cooking game for children aged 3 to 4, made for an iPad. Nine animal friends find the ingredients, cook 33 dishes from Asia, Europe and North America step by step, decorate and pack a lunchbox, and eat together. A British narrator explains every step.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Cook real dishes with animal friends: stir, pour, press, cut and drag with one finger.">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="A picture-book kitchen. The narrator says what to do, and you tap or swipe the picture."></canvas>
+
+<div id="title" hidden><p class="logo"><span>Gemma’s</span><span>lunchbox</span><span>kitchen</span></p><p id="ver"></p></div>
+<button id="play" class="big" hidden aria-label="Play"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M36 24 L78 50 L36 76 Z" fill="#fff" stroke="#fff" stroke-width="9" stroke-linejoin="round"/></svg></button>
+<button id="again" class="big" hidden aria-label="Cook again"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M74 34 A32 32 0 1 0 82 54" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M80 16 L80 42 L54 38 Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg></button>
+
+<button id="home" class="round left" hidden aria-label="Go back to the start"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M14 52 L50 20 L86 52" fill="none" stroke="#7a4a2a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 50 V80 H74 V50" fill="#ffe2ad" stroke="#7a4a2a" stroke-width="8" stroke-linejoin="round"/><path d="M43 80 V60 H57 V80" fill="#d9694a"/></svg></button>
+<button id="repeat" class="round right" hidden aria-label="Say it again"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 40 H34 L54 22 V78 L34 60 H18 Z" fill="#ffb85c" stroke="#7a4a2a" stroke-width="7" stroke-linejoin="round"/><path d="M66 38 Q74 50 66 62 M76 28 Q90 50 76 72" fill="none" stroke="#7a4a2a" stroke-width="7" stroke-linecap="round"/></svg></button>
+<button id="grown" class="small" hidden aria-label="For grown-ups: press and hold"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(122,74,42,.25)" stroke-width="7"/><circle id="ring" cx="50" cy="50" r="46" fill="none" stroke="#2f7f74" stroke-width="8" stroke-dasharray="289" stroke-dashoffset="289" transform="rotate(-90 50 50)" stroke-linecap="round"/><path d="M50 30 a20 20 0 1 0 .01 0 M50 18 v12 M50 70 v12 M18 50 h12 M70 50 h12 M27.500 27.500 l8.500 8.500 M64 64 l8.500 8.500 M72.500 27.500 l-8.500 8.500 M36 64 l-8.500 8.500" fill="none" stroke="#7a4a2a" stroke-width="8" stroke-linecap="round"/><circle cx="50" cy="50" r="7" fill="#7a4a2a"/></svg></button>
+<p id="holdtip" hidden>Grown-ups: press and hold</p>
+<p id="caption" hidden aria-live="polite"></p>
+
+<div id="ask" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Stop cooking?">
+  <div class="card two">
+    <button id="stay" class="big" aria-label="Keep cooking"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 44 H80 V66 Q80 82 64 82 H36 Q20 82 20 66 Z" fill="#fff"/><path d="M12 50 H20 M80 50 H88" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M26 36 H74" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M50 30 V22" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg></button>
+    <button id="leave" class="big pale" aria-label="Go back to the start"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M14 52 L50 20 L86 52" fill="none" stroke="#7a4a2a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 50 V80 H74 V50" fill="#ffe2ad" stroke="#7a4a2a" stroke-width="8" stroke-linejoin="round"/><path d="M43 80 V60 H57 V80" fill="#d9694a"/></svg></button>
+  </div>
+</div>
+
+<div id="parents" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="ph">
+  <div class="card scroll">
+    <div class="head"><h2 id="ph">For grown-ups</h2><button id="shut" class="x" aria-label="Close">&times;</button></div>
+    <p>Gemma’s lunchbox kitchen is for children aged about 3 to 4. Every step needs one finger, and a golden star shows the right place or the right moment. Some steps need care: food can be taken off the heat too soon or left on for too long, and a jug can pour too much. The child then tries the same step again at once, each new try is a little easier, and nothing is lost. There is no score, and a hand shows the move if a child pauses. The pantry also holds foods that the dish does not need, so the child listens and looks for the right one.</p>
+    <div class="switches">
+      <label><input type="checkbox" id="s-voice" checked> <span>Narrator</span></label>
+      <label><input type="checkbox" id="s-music" checked> <span>Music</span></label>
+      <label><input type="checkbox" id="s-sfx" checked> <span>Sound effects and noises</span></label>
+      <label><input type="checkbox" id="s-words"> <span>Show the narrator&rsquo;s words</span></label>
+    </div>
+    <p id="fullrow"><button id="full" class="text">Fill the screen</button></p>
+    <h3>Keep little fingers in the game</h3>
+    <p>Guided Access keeps an iPad in one app. Turn it on in Settings, under Accessibility. <a href="https://support.apple.com/en-us/ht202612" target="_blank" rel="noopener">Apple explains how</a>.</p>
+    <h3>Cook it for real</h3>
+    <p>Every dish follows a published recipe, listed below, with the amounts and times that the game leaves out. Let a child wash hands, stir, roll, press and add things. A grown-up looks after heat and knives, as Rumi does in the game. <a href="https://www.nemours.org/kidshealth/parents/articles/cooking-preschool.html" target="_blank" rel="noopener">Nemours KidsHealth</a> advises supervising children in the kitchen at all times.</p>
+    <p id="allergy">The allergens come from those recipes, so check the label on every packet you buy. The Food Standards Agency lists the <a href="https://www.gov.uk/government/publications/food-allergy-and-intolerance-advice-for-consumers/food-allergy-and-intolerance-advice-for-consumers" target="_blank" rel="noopener">14 regulated allergens</a>. The friends drink cow&rsquo;s milk with some meals. After spicy food it helps, too: <a href="https://www.psu.edu/news/research/story/milk-best-drink-reduce-burn-chili-peppers" target="_blank" rel="noopener">Penn State researchers</a> found that milk eases the burn of chilli.</p>
+    <div id="dishlist" class="list"></div>
+    <h3>True things in the game</h3>
+    <p>The friends, the surprises, the lunchboxes and the meals teach small facts. These pages are where they come from.</p>
+    <div id="factlist" class="list"></div>
+    <h3>Music and voices</h3>
+    <p>All music is our own version of a piece that is out of copyright, and no existing recording is used. The classical pieces are Grieg, <i>Morning Mood</i>; the tune of <i>Ah, vous dirai-je, maman</i>, after Mozart; Vivaldi, <i>Spring</i>; Brahms, <i>Lullaby</i>; Tchaikovsky, <i>Dance of the Sugar Plum Fairy</i>. Each dish is cooked and eaten to a folk tune, arranged for orchestra:</p>
+    <div id="tunelist" class="list"></div>
+    <p>The narrator is a synthetic British voice made with <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro</a>. The game keeps stickers and settings on this device only.</p>
+    <p><button id="wipe" class="text">Start a new sticker collection</button></p>
+    <h3 id="version"></h3>
+    <div id="news"></div>
+  </div>
+</div>
+<div id="load" role="status"><div class="pot"><i></i><i></i><i></i></div><span id="loadword">Getting the kitchen ready</span></div>
+<script src="js/version.js"></script>
+<script src="js/data.js"></script>
+<script src="js/friend_data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/cast.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/onigiri.js"></script>
+<script src="js/timing.js"></script>
+<script src="js/tunes.js"></script>
+<script src="js/sources.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/boxes.js"></script>
+<script src="js/packing.js"></script>
+<script src="js/dishes.js"></script>
+<script src="js/pantry.js"></script>
+<script src="js/sides_data.js"></script>
+<script src="js/sides.js"></script>
+<script src="js/surprises.js"></script>
+<script src="js/friends.js"></script>
+<script src="js/mealtime_data.js"></script>
+<script src="js/mealtime.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+// Steps where time matters. The child starts the clock, watches the food, and taps again when the star shines.
+// Too soon, and the food isn't ready. Too late, and it is spoilt. Either way the same step starts again straight away.
+
+// ---- grey smoke, for food that has been in the heat too long
+ART.fx_smoke = (() => {
+  const c = canvas(200, 200), g = c.getContext('2d');
+  for (const [x, y, r, a] of [[100, 104, 78, .42], [66, 92, 48, .4], [132, 82, 52, .4], [92, 60, 42, .34], [118, 128, 46, .34], [62, 130, 40, .3]]) { const q = g.createRadialGradient(x, y, 2, x, y, r); q.addColorStop(0, `rgba(82,72,68,${a})`); q.addColorStop(.6, `rgba(92,82,78,${a * .6})`); q.addColorStop(1, 'rgba(110,100,96,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+  return new Picture(c, { w: 150, h: 150 });
+})();
+const smoke = (S, x, y, w = 60, s = 1) => S.puff('fx_smoke', x + rand(-w, w), y + rand(-10, 10), { vx: rand(-16, 16), vy: rand(-110, -64), r: rand(0, 6), vr: rand(-.6, .6), life: rand(1.2, 1.9), s: rand(.4, .75) * s, s1: rand(1.1, 1.7) * s, a: .95, fade: .6, z: 56 });
+// a white cloud that hides the food for a moment, while fresh food takes its place
+const cloud = (S, x, y, rx = 150, ry = 70) => { for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; S.puff('fx_steam', x + Math.cos(a) * rx * rand(.2, .9), y + Math.sin(a) * ry * rand(.2, .9), { vx: Math.cos(a) * 60, vy: Math.sin(a) * 40 - 20, life: rand(.55, .85), s: rand(.8, 1.2), s1: rand(1.5, 2), a: 1, fade: .5, z: 50 }); } };
+
+// ---- the ring round the clock. Orange runs up to the star at the top. Green means now, and red means too late.
+const RING = { r: 176, w: 27, from: -Math.PI / 2 - 3.7, good: 1.86, late: .72 };
+const ringAt = R => R.t <= R.ready ? RING.from + 3.7 * R.t / R.ready : -Math.PI / 2 + (R.good === Infinity ? 0 : Math.min(RING.good + RING.late, RING.good * (R.t - R.ready) / R.good));
+function ringPaint(g, p) {
+  const R = p.ring; if (!R || !R.a) return; const top = -Math.PI / 2, r = RING.r, bow = (a, b, c, w = RING.w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, a, b); g.stroke(); }, red = R.good !== Infinity, now = ringAt(R), on = R.rang && !R.end, t = p.t;
+  g.save(); g.globalAlpha *= R.a; g.lineCap = 'round'; bow(0, TAU, 'rgba(70,36,14,.28)', RING.w + 17); bow(0, TAU, '#7d4a26', RING.w + 9); bow(0, TAU, '#fff4da');
+  g.lineCap = 'butt'; if (red) bow(top + RING.good, top + RING.good + RING.late, on && R.t > R.ready + R.good * .7 && Math.sin(t * 22) > 0 ? '#ff8d6a' : '#e4694b'); bow(top - .1, top + (red ? RING.good : .32), on ? '#6fd04a' : '#a9dc8c');
+  g.lineCap = 'round'; if (R.t > .02) bow(RING.from + .06, Math.max(RING.from + .08, Math.min(now, top + .02)), '#ffab2e'); if (R.rang && red) { g.lineCap = 'butt'; bow(top, now, R.end === 'late' ? '#b7341f' : '#39a52b'); }
+  // the star, asleep until it is time
+  const k = R.rang && R.end !== 'late' ? 1.62 + Math.sin(t * 9) * .16 : 1.02; g.save(); g.translate(0, -r); if (R.rang && R.end !== 'late') { const u = 104 + Math.sin(t * 9) * 12; g.globalAlpha *= .95; g.drawImage(glow, -u, -u, 2 * u, 2 * u); g.globalAlpha = R.a; } g.rotate(R.rang ? Math.sin(t * 7) * .16 : 0); g.fillStyle = '#7d4a26'; g.beginPath(); g.arc(0, 0, 33, 0, TAU); g.fill(); g.fillStyle = R.rang ? '#fff2b0' : '#fff9e8'; g.beginPath(); g.arc(0, 0, 28, 0, TAU); g.fill(); star(g, 0, 0, .62 * k, !R.rang || R.end === 'late'); g.restore();
+  if (R.t > .02 && !(R.rang && !red)) { const x = Math.cos(now) * r, y = Math.sin(now) * r; g.fillStyle = '#7d4a26'; g.beginPath(); g.arc(x, y, 21, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 16, 0, TAU); g.fill(); g.fillStyle = R.rang ? (now > top + RING.good ? '#d5452c' : '#39a52b') : '#ff9820'; g.beginPath(); g.arc(x, y, 9.5, 0, TAU); g.fill(); }
+  g.restore();
+}
+
+// ---- one timed step. Everything that happens to the food is handed over by the step itself:
+// start() heat on, show(p) from raw to ready, warn(k) nearly too long, stop() heat off, fail(kind) the mishap, and fresh food.
+const paused = () => !el('ask').hidden || !el('parents').hidden;
+async function timed(S, o) {
+  const { clock } = o, told = Game.told = Game.told || {}, hours = clock.min; let miss = 0; clock.over = (g, p) => { clockHands(g, p); ringPaint(g, p); };
+  for (;;) {
+    // each miss makes the next try a little easier, so nobody gets stuck
+    const easy = miss >= 3, teach = !miss && (o.during || (!told.star && 'star_first')), ready = Math.max(o.ready || rand(4.6, 5.6), teach ? (VOICE_TIME[teach] || 3) + 1.5 : 0), R = clock.ring = { t: 0, ready, good: o.late && !easy ? (miss > 1 ? 7 : 3.7) : Infinity, a: o.auto && miss ? 1 : 0, miss, rang: false, end: '' };
+    S.to(R, { a: 1 }, .3); if (!o.auto) { S.ask(miss ? miss % 2 ? 'try_again' : 'try_again_2' : o.say); await S.tapOn(clock); } else S.line = o.say;
+    clock.squish(1.6); clock.pad = 22; o.start(miss); if (teach) { told.star = true; S.say(teach); } if (!o.auto) S.line = 'star_first';
+    const got = await watch(S, o, R, easy); R.end = got; clock.glowTo = 0; clock.pad = 0; S.line = null;
+    if (got === 'good') { o.stop(got); Sound.sfx('choose'); clock.squish(3); S.stars(clock.x, clock.y - 90, 14); if (!o.quiet) await S.say('just_right'); S.to(R, { a: 0 }, .3); return miss; }
+    miss++; o.stop(got); Sound.sfx('miss'); clock.wobble(1.3); await o.fail(got, miss); S.to(clock, { min: hours }, .45); if (!o.auto) await S.to(R, { t: 0 }, .35); R.rang = false; R.end = '';
+  }
+}
+function watch(S, o, R, easy) {
+  const { clock } = o, from = clock.min; let tock = 0, beat = 0; return new Promise(ok => {
+    const end = got => { if (R.over) return; R.over = true; clock.tick = null; if (S.w && S.w.timed === R) S.w = null; ok(got); };
+    const open = () => { if (R.over) return; const list = [clock, ...(o.targets || [])], w = S.tapOn(o.only || list, { hint: o.hint || clock, quiet: !R.rang || (R.good !== Infinity && !R.miss) }); S.w.timed = R; w.then(() => { if (R.t >= R.ready - .3) return end('good'); if (easy) { clock.wobble(.7); return open(); } end('soon'); }); };
+    clock.tick = dt => {
+      if (paused()) return; R.t += dt; tock += dt; const p = R.t / R.ready, late = R.good === Infinity ? 0 : (R.t - R.ready) / R.good; clock.min = from + (o.minutes || 20) * Math.min(1.3, p);
+      if (tock > (late > .6 ? .2 : .5)) { tock = 0; Sound.sfx('tick', { vary: 0, vol: late > .6 ? 1 : .8 }); }
+      if (!R.rang) { o.show(Math.min(1, p)); if (p < 1) return; R.rang = true; Sound.sfx('ding', { vary: 0 }); clock.wobble(.9); clock.glowTo = 1; S.stars(clock.x, clock.y - 100, 9); if (o.rang) o.rang(); if (S.w && S.w.timed === R && (R.miss || R.good === Infinity)) { S.w.quiet = false; S.idle = R.miss ? 4.2 : 0; S.asks = 0; if (!o.auto) S.line = 'star_now'; if (R.miss && !o.auto) S.say('star_now'); } return; }
+      beat += dt; if (beat > .85) { beat = 0; clock.wobble(.55); Sound.sfx('ding', { vary: 0, vol: .45, rate: 1.26 }); }
+      if (late > .62 && o.warn) o.warn(Math.min(1, (late - .62) / .38), dt); if (late >= 1) end('late');
+    }; S.wait(.9).then(open);
+  });
+}
+
+// ---- how food looks when it has had too long. The finished picture is painted over: black for burnt, pale for soggy.
+function spoilt(p, how) {
+  const key = how, C = p.bad || (p.bad = {}); if (C[key] && C[key].of === p.stages) return C[key].c; const K = 1.4, c = canvas(1000 * K, 700 * K), g = c.getContext('2d'); g.scale(K, K); g.translate(500, 380); layers(g, p.stages[p.stages.length - 1]); for (const e of p.extra) { g.save(); g.translate(e.x, e.y); if (e.r) g.rotate(e.r); ART[e.pic].draw(g, 0, 0, e.s || 1); g.restore(); }
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = how === 'burn' ? 'rgba(44,22,12,.7)' : 'rgba(222,206,164,.5)'; g.fillRect(-500, -380, 1000, 700);
+  for (let i = 0; i < 70; i++) { const x = rand(-300, 300), y = rand(-170, 170), r = rand(12, 44), q = g.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, how === 'burn' ? i % 3 ? 'rgba(14,8,6,.6)' : 'rgba(150,74,30,.3)' : 'rgba(170,150,110,.3)'); q.addColorStop(1, 'rgba(20,10,6,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  C[key] = { of: p.stages, c }; return c;
+}
+const drawSpoilt = (g, p) => { for (const how of ['burn', 'soggy']) if (p[how] > .01) { const a = g.globalAlpha; g.globalAlpha = a * Math.min(1, p[how]); g.drawImage(spoilt(p, how), -500, -380, 1000, 700); g.globalAlpha = a; } };
+// froth that climbs over the rim of a pot and runs down the side
+function froth(g, k, rx, ry, t, c = [252, 246, 230]) {
+  if (k < .01) return; const tone = (d, a = 1) => rgba([...c.map(v => clamp(v + d, 0, 255)), a]); g.save();
+  for (const [u, l, w, d] of [[-.72, .7, 24, 0], [-.3, 1, 30, .12], [.16, .8, 26, .2], [.55, 1.05, 32, .06], [.84, .55, 20, .16]]) { const q = clamp((k - .4 - d) / .5, 0, 1); if (q <= 0) continue; const x = u * rx, y0 = Math.sqrt(1 - u * u) * ry * .92, y1 = y0 + q * l * 108; const h = g.createLinearGradient(x - w, 0, x + w, 0); h.addColorStop(0, tone(4)); h.addColorStop(.6, tone(-6)); h.addColorStop(1, tone(-40)); g.fillStyle = h; g.beginPath(); g.roundRect(x - w / 2, y0 - 16, w, y1 - y0 + 16, w / 2); g.fill(); g.beginPath(); g.arc(x, y1, w * .66, 0, TAU); g.fill(); }
+  const lift = 58 * k; for (let i = 0; i < 46; i++) { const a = i * 2.39996, q = Math.sqrt((i + .5) / 46), x = Math.cos(a) * rx * .97 * q, y = Math.sin(a) * ry * .95 * q - lift * (1 - q * q) + Math.sin(t * 5 + i) * 2.4 * k, r = (24 + (i * 7 % 17)) * (.35 + .65 * k); const h = g.createRadialGradient(x - r * .3, y - r * .4, r * .1, x, y, r); h.addColorStop(0, '#ffffff'); h.addColorStop(.55, tone(0)); h.addColorStop(1, tone(-34, .96)); g.fillStyle = h; g.globalAlpha = Math.min(1, k * 2.2); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+  g.restore();
+}

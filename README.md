@@ -1,0 +1,16 @@
+# Gemma's lunchbox kitchen
+
+A cooking game for children aged 3 to 4. Nine animal friends find the ingredients, cook 33 dishes step by step, pack a lunchbox and eat together. It is made for an iPad and also runs in a browser on a computer.
+
+**Play:** https://haroldchiang.github.io/gemmas-lunchbox-kitchen/
+
+The version number is shown on the title screen.
+
+## Credits
+
+- The recipes, facts and folk tunes list their sources in the game, in the grown-ups' corner.
+- All music is a new arrangement of a classical piece or a traditional tune. No existing recording is used.
+- Orchestra sounds in the folk tunes: [MuseScore General SoundFont](https://people.debian.org/~tg/sf/MuseScore_General_Full.copyright) (MIT licence, with some public domain and CC0 parts).
+- Narrator: a synthetic voice made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0 licence).
+
+This is a finished copy of the game. Please do not send changes.
