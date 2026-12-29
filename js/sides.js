@@ -20,10 +20,10 @@ function saucer(g, r) {
 
 // where the choices stand: two columns on each side of the box on a wide screen; beside and below it on a tall one
 function sidePlaces(half) {
-  const { L, R, B, wide } = View, inner = 400 - half - 6, out = [];
-  if (wide) { const w = Math.min(186, (inner - L - 14) / 2), x = [inner - w * 1.5, inner - w * .5], y = [Math.min(544, B - 236), Math.min(692, B - 78)]; for (const v of y) { out.push([x[0], v, w], [x[1], v, w], [800 - x[1], v, w], [800 - x[0], v, w]); } return out; }
+  const { l: L, r: R, b: B, wide } = View, inner = 400 - half - 6, out = [];
+  if (wide) { const w = Math.min(186, (inner - L - 14) / 2), x = [inner - w * 1.5, inner - w * .5], y = [Math.min(544, B - 216), Math.min(692, B - 68)]; for (const v of y) { out.push([x[0], v, w], [x[1], v, w], [800 - x[1], v, w], [800 - x[0], v, w]); } return out; }
   const w = Math.min(158, inner - L - 4), x = inner - w / 2; for (const v of [530, 668]) out.push([x, v, w], [800 - x, v, w]);
-  if (B > 868) for (let i = 0; i < 4; i++) out.push([(R - L) / 4 * (i + .5) + L, B - 62, Math.min(178, (R - L) / 4 - 10)]); return out;
+  if (B > 848) for (let i = 0; i < 4; i++) out.push([(R - L) / 4 * (i + .5) + L, B - 50, Math.min(178, (R - L) / 4 - 10)]); return out;
 }
 
 // S: the scene. box: the open lunchbox on the worktop; its over() should call drawSides(g, box.sides, slots).

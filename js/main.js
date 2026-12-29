@@ -2,16 +2,20 @@
 const el = id => document.getElementById(id);
 const Save = {
   key: 'lunchbox-kitchen-1',
-  read() { try { const d = JSON.parse(localStorage.getItem(this.key) || '{}'); if (Array.isArray(d.stickers)) Game.stickers = d.stickers.filter(s => /^sticker_[a-z_]+$/.test(s)).slice(-60); if (d.cooked && typeof d.cooked === 'object') for (const [k, v] of Object.entries(d.cooked)) if (/^[a-z_]+$/.test(k) && v > 0) Game.cooked[k] = Math.min(99, v | 0); if (d.box) Game.box = Boxes.clean(d.box); for (const k of ['music', 'voice', 'sfx']) if (typeof d[k] === 'boolean') Sound.set(k, d[k]); UI.words = !!d.words; } catch (e) { /* private browsing */ } },
-  write() { try { localStorage.setItem(this.key, JSON.stringify({ stickers: Game.stickers.slice(-60), cooked: Game.cooked, box: Game.box, ...Sound.on, words: UI.words })); } catch (e) { /* private browsing */ } },
+  read() { try { const d = JSON.parse(localStorage.getItem(this.key) || '{}'); if (Array.isArray(d.stickers)) Game.stickers = d.stickers.filter(s => /^sticker_[a-z_]+$/.test(s)).slice(-60); if (d.cooked && typeof d.cooked === 'object') for (const [k, v] of Object.entries(d.cooked)) if (/^[a-z_]+$/.test(k) && v > 0) Game.cooked[k] = Math.min(99, v | 0); if (d.box) Game.box = Boxes.clean(d.box); for (const k of ['music', 'voice', 'sfx']) if (typeof d[k] === 'boolean') Sound.set(k, d[k]); UI.words = d.subtitles !== false; } catch (e) { /* private browsing */ } },
+  write() { try { localStorage.setItem(this.key, JSON.stringify({ stickers: Game.stickers.slice(-60), cooked: Game.cooked, box: Game.box, ...Sound.on, subtitles: UI.words })); } catch (e) { /* private browsing */ } },
 };
 const UI = {
-  onPlay: null, words: false,
+  onPlay: null, words: true,
   show(id) { el(id).hidden = false; if (id === 'play') el('title').hidden = false; UI.put(); }, put() { if (View.S) { el('again').style.left = (600 - View.L) * View.S + 'px'; el('again').style.top = (592 - View.T) * View.S + 'px'; } }, hide(id) { el(id).hidden = true; if (id === 'play') el('title').hidden = true; },
   scene(name) { const on = name !== 'title'; el('home').hidden = el('repeat').hidden = !on; el('grown').hidden = false; el('again').hidden = true; if (on) { el('play').hidden = true; el('title').hidden = true; } },
-  caption(id) { const c = el('caption'), t = id && window.LINES ? LINES[id] : ''; c.textContent = t || ''; c.hidden = !(t && UI.words); },
+  // subtitles: the narrator's words stand at the foot of the picture while they are spoken, and a moment longer. When the narrator is switched off, an instruction stays until it has been followed.
+  caption(id) {
+    const c = el('caption'), t = id && UI.words && window.LINES && LINES[id] ? LINES[id].replace(/'/g, '\u2019') : ''; clearTimeout(UI.off); if (t) { if (c.textContent !== t) c.textContent = t; c.className = 'on'; return; }
+    const S = scene, w = S && S.w, away = () => { if (UI.words && !Sound.on.voice && w && S === scene && S.w === w) UI.off = setTimeout(away, 200); else c.className = ''; }; if (UI.words) UI.off = setTimeout(away, 1100); else c.className = '';
+  },
 };
-Sound.onLine = id => UI.caption(id);
+Sound.onLine = id => UI.caption(id); Sound.reading = () => UI.words;
 
 // ---- pictures: the first scene loads first, and the rest while the child looks at it
 const FIRST = Object.keys(ART_META).filter(n => /^(rumi|plum|pickle|toast)_|^hat$|^bg_garden$|^hand$|^fx_/.test(n)), loading = {};

@@ -58,7 +58,7 @@ const Sound = (() => {
       const me = talk = { id, over: false, node: null }; let safety = 0;
       me.end = () => { if (me.over) return; me.over = true; clearTimeout(safety); if (talk === me) { talk = null; duck(false); } if (api.onLine) api.onLine(talk ? talk.id : null); ok(); };
       if (api.onLine) api.onLine(id); const sec = (window.VOICE_TIME || {})[id] || 2;
-      if (!ctx || !on.voice) { safety = setTimeout(me.end, Math.min(1.6, sec) * 1000); return; }
+      if (!ctx || !on.voice) { safety = setTimeout(me.end, Math.min(api.reading && api.reading() ? 4 : 1.6, sec) * 1000); return; }      // time to read the subtitle
       load('voice/' + id + '.mp3').then(b => {
         if (me.over) return; me.g = ctx.createGain(); me.g.connect(gVoice); me.node = ctx.createBufferSource(); me.node.buffer = b; me.node.connect(me.g); me.node.onended = me.end; me.node.start(); duck(true); safety = setTimeout(me.end, (b.duration + 1.5) * 1000); trim('voice/', 26);
       }, () => { if (!me.over) spoken(me); });

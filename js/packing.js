@@ -58,11 +58,13 @@ async function closeBox(S, box, rumi, pal, line) {
   const w = wrapProp(S, box.x, box.y, { z: 41, s: k * .7, a: 0, look: box.look }); Sound.sfx('whoosh'); S.to(w, { a: 1 }, .16); await S.to(w, { s: k }, .4, Ease.back); S.drop(lid); box.a = 0; Sound.sfx('spread', { vol: .7 }); w.squish(3); S.stars(box.x, box.y - 60, 10); await S.say(line); return w;
 }
 
+// what goes into the box waits to the left of it, clear of the edge of the screen
+const besideBox = () => View.wide ? 60 : 104;
 // ---- soup travels in a flask, so that it stays warm
 async function fillFlask(S, soup, X, pal) {
   const f = S.prop('flask_open', X - 10, 1240, { z: 14, s: .62 }), c = hex(soup); await enter(S, f, X - 10, 730, .6); const l = S.prop('ladle', 470, 1200, { z: 34, s: .8, r: 0 }); await enter(S, l, 470, 500, .55); S.ask('flask');
   await S.dragTo([l], { to: { x: X, y: 452, rx: 104, ry: 96 } }); S.line = null; S.layer(l, 34); await S.to(l, { x: X + 40, y: 420, r: -.7, s: .8 }, .3); const w = waterStream(S, X - 8, 426, 120, 33, { c, thick: true, wide: 13 }); Sound.sfx('pour'); flow(S, w, true); for (let i = 0; i < 8; i++) S.wait(.2 + i * .12).then(() => S.steam(X, 480, 26, .6)); await S.wait(1.1); await flow(S, w, false); S.drop(w); S.to(l, { x: X + 260, y: 140, a: 0 }, .4).then(() => S.drop(l)); f.squish(2); S.react(pal, 'purr', { vol: .6 }); await S.wait(.3);
-  S.ask('flask_lid'); let shut = false; await S.stroke({ way: 'circle', zone: { x: X, y: 500, rx: 130, ry: 120 }, need: 950, sound: 'rub', gap: 150, on: p => { if (!shut) { shut = true; f.pic = 'flask_shut'; Sound.sfx('pop'); } f.r = Math.sin(p * 26) * .035; } }); f.pic = 'flask_shut'; f.r = 0; Sound.sfx('snap'); f.squish(3); S.stars(X, 600, 10); S.react(pal, 'happy', { vol: .7 }); await S.wait(.6); return f;
+  S.ask('flask_lid'); let shut = false; await S.stroke({ way: 'circle', zone: { x: X, y: 500, rx: View.wide ? 130 : 110, ry: 120 }, need: 950, sound: 'rub', gap: 150, on: p => { if (!shut) { shut = true; f.pic = 'flask_shut'; Sound.sfx('pop'); } f.r = Math.sin(p * 26) * .035; } }); f.pic = 'flask_shut'; f.r = 0; Sound.sfx('snap'); f.squish(3); S.stars(X, 600, 10); S.react(pal, 'happy', { vol: .7 }); await S.wait(.6); return f;
 }
 
 // ================================================================ packing the rice balls
@@ -70,7 +72,7 @@ SCENES.pack = { bg: 'bg_kitchen', music: 'spring', voice: ['box', 'pack', 'one',
   const f = Game.filling, rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true }); sides(S, rumi, pal);
   const box = await openBox(S, rumi, pal, 'pack', { n: 0, over: boxOver(f) }); if (!box) return 'boxes';
   // four rice balls in a little pile, and one slides into each place
-  const X = View.wide ? 60 : 78, pile = [[-46, 118], [46, 118], [0, 34], [0, 126]].map(([x, y], i) => S.add(new Prop(null, X + x, 1240 + y, { z: 14 + i * .1, w: 210, h: 190, s: .47, up: 620 + y, paint(g) { onigiri(g, 0, 95, f, 1); } }))); const count = ['one', 'two', 'three', 'four'];
+  const X = besideBox(), pile = [[-46, 118], [46, 118], [0, 34], [0, 126]].map(([x, y], i) => S.add(new Prop(null, X + x * (View.wide ? 1 : .84), 1240 + y, { z: 14 + i * .1, w: 210, h: 190, s: View.wide ? .47 : .43, up: 620 + y, paint(g) { onigiri(g, 0, 95, f, 1); } }))); const count = ['one', 'two', 'three', 'four'];
   pile.forEach((p, i) => { p.up -= 45; S.wait(i * .08).then(() => enter(S, p, p.x, p.up, .55)); }); await S.wait(.9); S.ask('pack'); const todo = [...pile].reverse();
   while (todo.length) {
     const i = box.n, q = riceAt(box.look, i), to = inBox(box, { x: q.x, y: q.y - 95 * q.s }), p = await S.dragTo(todo, { hint: todo[0], to: { ...to, rx: 92, ry: 80 } }); todo.splice(todo.indexOf(p), 1); S.say(count[i]); await S.to(p, { ...to, s: q.s * box.s, r: 0 }, .2, Ease.out); S.drop(p); box.n++; Sound.sfx('plop', { rate: 1 + i * .06 }); box.squish(2); S.stars(to.x, to.y, 6); if (todo.length) { S.react(pick([rumi, pal]), pick(['happy', 'giggle']), { vol: .55 }); S.line = 'pack'; }
@@ -82,9 +84,9 @@ SCENES.pack = { bg: 'bg_kitchen', music: 'spring', voice: ['box', 'pack', 'one',
 SCENES.lunch = { get bg() { return Dishes.card.kitchen; }, get counter() { return Dishes.card.counter; }, music: 'spring', voice: ['box', 'pack_dish', 'flask', 'flask_lid', 'close', 'packed_dish'], async run(S) {
   const card = Dishes.card, soup = SOUP[card.id], rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true }); sides(S, rumi, pal);
   const box = await openBox(S, rumi, pal, 'lunch', { food: 0, over: boxFood(card) }); if (!box) return 'boxes';
-  const X = View.wide ? 60 : 78, q = Boxes.slots(box.look), flask = soup ? await fillFlask(S, soup, X, pal) : null;
+  const X = besideBox(), q = Boxes.slots(box.look), flask = soup ? await fillFlask(S, soup, X, pal) : null;
   if (!soup) {
-    const a = ART[card.serve.pack], s = Math.min(.72, 210 / Math.max(a.w, a.h)), p = S.prop(null, X, 1240, { z: 14, s, w: a.w, h: a.h, paint: g => a.draw(g, a.ax - a.w / 2, a.ay - a.h / 2) }), to = inBox(box, q.main); await enter(S, p, X, 620, .6); S.ask('pack_dish');
+    const a = ART[card.serve.pack], s = Math.min(.72, (View.wide ? 210 : 170) / Math.max(a.w, a.h)), p = S.prop(null, X, 1240, { z: 14, s, w: a.w, h: a.h, paint: g => a.draw(g, a.ax - a.w / 2, a.ay - a.h / 2) }), to = inBox(box, q.main); await enter(S, p, X, 620, .6); S.ask('pack_dish');
     await S.dragTo([p], { to: { ...to, rx: Math.max(100, q.main.w * box.s * .56), ry: Math.max(90, q.main.h * box.s * .56) } }); S.line = null; S.say(pick(['lovely', 'brilliant', 'thats_it'])); await S.to(p, { ...to, s: mainFit(a, q.main) * box.s, r: 0 }, .22, Ease.out); S.drop(p); box.food = 1; Sound.sfx('plop'); box.squish(2.4); S.stars(to.x, to.y, 10); S.react(pal, 'happy', { vol: .6 }); await S.wait(.7);
   }
   if (flask) await S.to(flask, { y: 1240 }, .45, Ease.in); // the flask makes room for the choices

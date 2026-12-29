@@ -11,17 +11,17 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid 
 .big { width: 148px; height: 148px; padding: 20px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffc56e, #f2873b 55%, #d9622c); box-shadow: 0 10px 0 #a8431d, 0 18px 26px rgba(60, 30, 10, .4), inset 0 0 0 6px rgba(255, 255, 255, .5); transition: transform .12s; }
 .big:active { transform: translateY(7px); }
 .big.pale { background: radial-gradient(circle at 34% 28%, #fffdf6, #ffeccb 60%, #f3d6a4); box-shadow: 0 10px 0 #c79a5c, 0 18px 26px rgba(60, 30, 10, .35), inset 0 0 0 6px #fff; }
-#play, #again { position: absolute; left: 50%; bottom: max(24px, calc(var(--b) + 3.500vh)); margin-left: -74px; animation: beat 1.7s ease-in-out infinite; }
+#play, #again { position: absolute; left: 50%; bottom: max(40px, calc(var(--b) + 8.600vh)); margin-left: -74px; animation: beat 1.7s ease-in-out infinite; }
 #again { bottom: auto; margin-top: -74px; }
 @keyframes beat { 50% { scale: 1.07; } }
 
 .round, .small { position: absolute; padding: 11px; border-radius: 50%; background: rgba(255, 250, 238, .94); box-shadow: 0 4px 0 rgba(150, 100, 50, .55), 0 8px 14px rgba(60, 30, 10, .25); }
-.round { width: 76px; height: 76px; top: max(12px, var(--t)); }
+.round { width: 76px; height: 76px; top: max(18px, calc(var(--t) + 6px)); }
 .round:active { transform: translateY(3px); }
 #repeat::after { content: ""; position: absolute; inset: -14px; }      /* a finger that lands just beside it counts too: 2 cm across on an iPad */
-.left { left: max(14px, var(--l)); } .right { right: max(14px, var(--r)); }
-.small { width: 48px; height: 48px; padding: 7px; right: calc(max(14px, var(--r)) + 14px); top: calc(max(12px, var(--t)) + 92px); opacity: .82; touch-action: none; }
-#holdtip { position: absolute; margin: 0; right: calc(max(14px, var(--r)) + 74px); top: calc(max(12px, var(--t)) + 98px); padding: 6px 14px; border-radius: 18px; background: rgba(255, 250, 238, .95); font-size: 15px; }
+.left { left: max(30px, calc(var(--l) + 10px)); } .right { right: max(30px, calc(var(--r) + 10px)); }
+.small { width: 48px; height: 48px; padding: 7px; right: calc(max(30px, calc(var(--r) + 10px)) + 14px); top: calc(max(18px, calc(var(--t) + 6px)) + 92px); opacity: .82; touch-action: none; }
+#holdtip { position: absolute; margin: 0; right: calc(max(30px, calc(var(--r) + 10px)) + 74px); top: calc(max(18px, calc(var(--t) + 6px)) + 98px); padding: 6px 14px; border-radius: 18px; background: rgba(255, 250, 238, .95); font-size: 15px; }
 
 #title { position: absolute; left: 0; right: 0; top: max(10px, calc(var(--t) + 1.500vh)); text-align: center; pointer-events: none; }
 .logo { margin: 0; display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 0 .28em; font: 900 clamp(39px, min(8.6vw, 11.5vh), 100px)/1.02 var(--round); letter-spacing: -.01em; color: #fff6dc; -webkit-text-stroke: .16em #8a3f22; paint-order: stroke fill; filter: drop-shadow(0 .06em 0 #5d2816) drop-shadow(0 .12em .1em rgba(60, 30, 10, .35)); }
@@ -30,7 +30,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid 
 .logo span:last-child { color: #ffd35c; }
 #ver { position: fixed; margin: 0; right: calc(max(12px, var(--r)) + 6px); bottom: calc(max(8px, var(--b)) + 2px); padding: 2px 9px; border-radius: 10px; background: rgba(255, 250, 238, .78); color: var(--ink); font-size: 13px; }
 
-#caption { position: absolute; left: 50%; bottom: max(14px, var(--b)); transform: translateX(-50%); width: max-content; max-width: min(86vw, 760px); margin: 0; padding: 9px 22px; border-radius: 24px; background: rgba(255, 250, 238, .95); font-size: clamp(17px, 2.200vw, 23px); line-height: 1.35; text-align: center; text-wrap: balance; pointer-events: none; box-shadow: 0 4px 14px rgba(60, 30, 10, .25); }
+/* the narrator's words: letters with a dark edge and a soft shadow, and no panel behind them, so that they can be read over every picture */
+#caption { position: absolute; left: max(26px, calc(var(--l) + 12px)); right: max(26px, calc(var(--r) + 12px)); bottom: max(10px, calc(var(--b) + 4px)); margin: -.14em -.2em -.24em; padding: .14em .2em .24em; font-size: clamp(16px, min(3.600vw, 4.200vh), 36px); font-weight: 800; line-height: 1.18; text-align: center; text-wrap: balance; color: #fff; -webkit-text-stroke: .24em #4a2410; paint-order: stroke fill; filter: drop-shadow(0 .06em .1em rgba(50, 22, 6, .55)); pointer-events: none; opacity: 0; transition: opacity .3s; }
+#caption.on { opacity: 1; transition: opacity .12s; }
 
 .sheet { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(47, 60, 50, .55); }
 .card { position: relative; width: min(640px, 100%); max-height: 100%; overflow: auto; padding: 26px 30px 24px; border-radius: 30px; background: var(--cream); box-shadow: 0 20px 50px rgba(30, 15, 5, .45); -webkit-overflow-scrolling: touch; }
@@ -47,7 +49,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid 
 .pot { position: relative; width: 120px; height: 66px; margin-top: 60px; border-radius: 12px 12px 46px 46px; background: linear-gradient(100deg, #b06a3c, #7a4122); } .pot::before { content: ""; position: absolute; left: -10px; right: -10px; top: -9px; height: 18px; border-radius: 9px; background: #8f5230; }
 .pot i { position: absolute; bottom: 82px; width: 15px; height: 15px; border-radius: 50%; background: #fff6dc; animation: up 1.4s infinite ease-in; } .pot i:nth-child(1) { left: 24px; } .pot i:nth-child(2) { left: 53px; animation-delay: .45s; } .pot i:nth-child(3) { left: 82px; animation-delay: .9s; }
 @keyframes up { 0% { transform: translateY(14px) scale(.5); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-46px) scale(1.15); opacity: 0; } }
-@media (max-height: 520px) { .big { width: 104px; height: 104px; padding: 14px; } #play, #again { margin-left: -52px; } #again { margin-top: -52px; } .round { width: 60px; height: 60px; padding: 9px; } .small { top: calc(max(12px, var(--t)) + 72px); } }
+@media (max-height: 520px) { .big { width: 104px; height: 104px; padding: 14px; } #play, #again { margin-left: -52px; } #again { margin-top: -52px; } .round { width: 60px; height: 60px; padding: 9px; } .small { top: calc(max(18px, calc(var(--t) + 6px)) + 72px); } }
 @media (prefers-reduced-motion: reduce) { #play, #again { animation: none; } }
 
 /* every dish with its allergens and its recipe */

@@ -8,7 +8,7 @@ const Shade = (() => {
     const c = canvas(cw, ch), g = c.getContext('2d'); g.shadowColor = INK; g.shadowBlur = blur * K * 2; g.shadowOffsetX = cw + 40; g.drawImage(src, -cw - 40, 0); const m = { c, w: cw / K, h: ch / K, ax: ax + PAD, ay: ay + PAD }; made.set(key, m); return m;
   }
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
-  const of = n => { const a = ART[n]; if (!a) return null; const m = made.get(n); if (m && m.of === a) return m; const q = shape(n, a.w, a.h, a.ax, a.ay, g => a.draw(g, 0, 0)); q.of = a; return q; };
+  const of = n => { const a = ART[n]; if (!a) return null; const m = made.get(n); if (m && m.of === a) return m; const q = shape(n, a.w, a.long || a.h, a.ax, a.ay, g => a.draw(g, 0, 0)); q.of = a; return q; };
 
   // how a shadow lies: it leans by c and is flattened to d, it is moved by (x, y), and a is its strength. The second set is for a thing that is lifted.
   const LIE = {

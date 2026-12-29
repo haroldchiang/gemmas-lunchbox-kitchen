@@ -21,11 +21,11 @@ async function shopping(S, list, extra) {
   const back = S.prop('basket_back', 400, 776, { s: .86, z: 10 }), front = S.prop('basket_front', 400, 776, { s: .86, z: 20 }), rumi = S.actor('rumi', 0, 0, .7, { z: 24 }), pal = S.actor(Game.friend, 0, 0, .7, { z: 24 }), want = {}; S.strip = new Strip(list.map(q => q.pic), true);
   const bubble = S.add(new Prop(null, 0, 0, { z: 26, s: 0, w: 170, h: 170, bob: 4, paint: g => needBubble(g, want.pic) }));
   // two shelves of five. On a wide screen the friends stand in front of the ends of the lower one, and the bubble has the right end of the upper one
-  const stand = p => { const low = p.at > 4, i = p.at % 5, from = View.wide ? low ? View.L + 236 : -142 : 0, step = View.wide ? low ? (View.vw - 474) / 5 : 180 : 160, w = Math.min(168, step - 10), a = p.art, x = from + (i + .5) * step, s = Math.min((p.food.k || 1) * .98, w / a.w, 178 / a.h); return { x: x + (a.ax - a.w / 2) * s, y: (low ? 492 : 254) - Math.max(0, a.h - a.ay - 34) * s, s, r: 0, z: 5 }; };
+  const stand = p => { const low = p.at > 4, i = p.at % 5, from = View.wide ? low ? View.L + 236 : -142 : 20, step = View.wide ? low ? (View.vw - 474) / 5 : 180 : 152, w = Math.min(168, step - 10), a = p.art, x = from + (i + .5) * step, s = Math.min((p.food.k || 1) * .98, w / a.w, 178 / a.h); return { x: x + (a.ax - a.w / 2) * s, y: (low ? 492 : 254) - Math.max(0, a.h - a.ay - 34) * s, s, r: 0, z: 5 }; };
   const items = [], put = (food, at, pop) => { const p = S.prop(food.pic, 0, 0, { z: 5, food, at }); p.home = stand(p); Object.assign(p, p.home); items.push(p); if (pop) { p.s = 0; S.to(p, { s: p.home.s }, .4, Ease.back); } return p; };
   const places = mixed([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]); for (const q of list) q.p = put(q, places.shift()); for (let i = Math.min(4, ROOMY - list.length); i > 0 && spare.length; i--) put(spare.shift(), places.shift());
   S.place = () => {
-    const w = View.wide; rumi.pose({ x: w ? View.L + 112 : 96, y: w ? 806 : View.B + 128, s: w ? .64 : .56 }); pal.pose({ x: w ? View.R - 112 : 704, y: w ? 806 : View.B + 128, s: w ? .64 : .56 }); const h = pal.headAt(); bubble.x = w ? h.x - 24 : 690; bubble.y = w ? 220 : pal.y - 640 * pal.s - 74;
+    const w = View.wide; rumi.pose({ x: w ? View.L + 112 : 96, y: w ? 806 : View.b + 122, s: w ? .64 : .56 }); pal.pose({ x: w ? View.R - 112 : 704, y: w ? 806 : View.b + 122, s: w ? .64 : .56 }); const h = pal.headAt(); bubble.x = w ? h.x - 24 : 690; bubble.y = w ? 220 : pal.y - 640 * pal.s - 74;
     for (const p of items) { p.home = stand(p); if (!(S.w && S.w.held === p)) Object.assign(p, p.home); }
   }; S.place();
   const show = on => S.to(bubble, { s: on ? (View.wide ? .88 : .8) : 0 }, on ? .4 : .2, on ? Ease.back : Ease.in);

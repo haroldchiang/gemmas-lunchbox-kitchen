@@ -1,16 +1,22 @@
 // The stage: layout, drawing loop, touch, movement, particles and gentle hints.
 const cv = document.getElementById('stage'), cx = cv.getContext('2d', { alpha: false });
 const back = document.createElement('canvas'), bx = back.getContext('2d', { alpha: false });
-const View = { w: 0, h: 0, dpr: 1, S: 1, L: 0, R: 800, T: 0, B: 760, vw: 800, vh: 760, wide: true };
+// L, R, T and B are the edges of the whole picture; l, r, t and b are the edges of the part where a finger may have to touch.
+const View = { w: 0, h: 0, dpr: 1, S: 1, L: 0, R: 800, T: 0, B: 760, l: 0, r: 800, t: 0, b: 760, vw: 800, vh: 760, wide: true };
 const Ease = { out: t => 1 - (1 - t) ** 3, in: t => t * t * t, io: t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, lin: t => t, back: t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, soft: t => .5 - Math.cos(t * Math.PI) / 2 };
 const rand = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
 let scene = null, clockLast = 0;
 
-// An area of 800 by 760 units is always in view. A wider or taller screen shows more of the picture round it.
+// The rim. A tablet keeps the edges of its screen for itself: a finger that comes down there can open the Dock, another app, the controls or the page before.
+// So everything that has to be touched stands inside a rim, in points on the screen, and only the background goes on to the edge. The narrator's words stand at the foot of it.
+const Rim = { probe: document.body.appendChild(Object.assign(document.createElement('i'), { ariaHidden: 'true' })) };
+Rim.probe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+function rim(w, h) { const q = getComputedStyle(Rim.probe), px = n => parseFloat(q[n]) || 0; Rim.side = Math.max(clamp(w * .03, 12, 30), px('paddingLeft') + 10, px('paddingRight') + 10); Rim.head = Math.max(clamp(h * .017, 6, 14), px('paddingTop')); Rim.foot = Math.max(clamp(h * .086, 34, 64), px('paddingBottom') + 40); }
+// Inside the rim an area of 800 by 760 units is always in view. A wider or taller screen shows more of the picture round it.
 function layout() {
   const box = document.documentElement, w = Math.max(240, box.clientWidth), h = Math.max(240, window.innerHeight || box.clientHeight), dpr = Math.min(2, window.devicePixelRatio || 1);
-  const S = Math.min(w / 800, h / 760), vw = w / S, vh = h / S, extra = vh - 760;
-  Object.assign(View, { w, h, dpr, S, vw, vh, L: 400 - vw / 2, R: 400 + vw / 2, T: -extra * .6, B: 760 + extra * .4, wide: vw > 1060 });
+  rim(w, h); const { side, head, foot } = Rim, S = Math.min((w - 2 * side) / 800, (h - head - foot) / 760), vw = w / S, vh = h / S, more = (h - head - foot) / S - 760, L = 400 - vw / 2, R = 400 + vw / 2, t = -more * .66, b = 760 + more * .34;
+  Object.assign(View, { w, h, dpr, S, vw, vh, L, R, l: L + side / S, r: R - side / S, t, b, T: t - head / S, B: b + foot / S, wide: vw > 1060 });
   for (const c of [cv, back]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); } cv.style.width = w + 'px'; cv.style.height = h + 'px';
   paintBack(); if (scene && scene.place) scene.place();
 }
@@ -23,16 +29,16 @@ function paintBack() {
 const glow = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), q = g.createRadialGradient(128, 128, 20, 128, 128, 128); q.addColorStop(0, 'rgba(255,250,200,.95)'); q.addColorStop(.55, 'rgba(255,232,130,.5)'); q.addColorStop(1, 'rgba(255,220,90,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return c; })();
 
 // ---- How forgiving the game is. A little finger seldom lands where it aims, wanders on the way and lifts too soon, so every place reaches well beyond what is drawn.
-// Lengths are in stage units. On a 10.9-inch iPad held sideways, about 53 of them are 1 cm.
+// Lengths are in stage units. On a 10.9-inch iPad held sideways, about 59 of them are 1 cm.
 const EASY = {
-  reach: 44,   // a tap or a pick-up counts this far outside the thing itself
+  reach: 48,   // a tap or a pick-up counts this far outside the thing itself
   least: 92,   // and never less than this far from its middle, in points on the screen
-  more: 34,    // each tap that misses adds this much
-  drop: 40,    // a thing may be let go this far outside its place
+  more: 38,    // each tap that misses adds this much
+  drop: 44,    // a thing may be let go this far outside its place
   ring: 20,    // and the ring that shows the place is this much larger than the place
   grow: .25,   // each miss makes a place, or the lane along a line, a quarter larger
-  lane: 116,   // a finger may be this far beside a line
-  start: 150,  // and may start this far before it
+  lane: 128,   // a finger may be this far beside a line
+  start: 166,  // and may start this far before it
 };
 
 // Anything that stands on the stage: a picture, or a small painting made by code.
