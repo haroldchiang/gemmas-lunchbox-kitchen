@@ -72,7 +72,7 @@ class Scene {
   to(o, props, sec = .5, ease = Ease.io) {
     return new Promise(ok => { const keys = Object.keys(props); this.tw = this.tw.filter(w => { if (w.o !== o || !w.keys.some(k => keys.includes(k))) return true; w.ok(); return false; }); const from = {}; for (const k of keys) from[k] = o[k]; this.tw.push({ o, props, keys, from, t: 0, sec: Math.max(.001, sec), ease, ok }); });
   }
-  arc(o, x, y, sec = .6, high = 120, more = {}) { const x0 = o.x, y0 = o.y; const c = { k: 0 }; const p = this.to(c, { k: 1 }, sec, Ease.soft); o.fly = () => { o.x = x0 + (x - x0) * c.k; o.y = y0 + (y - y0) * c.k - Math.sin(c.k * Math.PI) * high; }; if (Object.keys(more).length) this.to(o, more, sec); return p.then(() => { o.x = x; o.y = y; o.fly = null; }); }
+  arc(o, x, y, sec = .6, high = 120, more = {}) { const x0 = o.x, y0 = o.y; o.goal = { x, y }; const c = { k: 0 }; const p = this.to(c, { k: 1 }, sec, Ease.soft); o.fly = () => { o.x = x0 + (x - x0) * c.k; o.y = y0 + (y - y0) * c.k - Math.sin(c.k * Math.PI) * high; }; if (Object.keys(more).length) this.to(o, more, sec); return p.then(() => { o.x = x; o.y = y; o.fly = o.goal = null; }); }
   wait(sec) { return new Promise(ok => this.tm.push({ t: sec, ok })); }
   every(sec, fn) { const me = { t: 0, sec, fn, rep: true }; this.tm.push(me); me.stop = () => { me.dead = true; }; return me; }
   // ---- narrator
@@ -93,9 +93,13 @@ class Scene {
   // o.to is { x, y, rx, ry }, or a function that gives the place for each thing. o.over(thing, inside, dt) runs while it is held; o.let(thing, inside) decides what happens when it is let go.
   // o.calm(thing) gives the seconds after which a thing that is held still over the place goes in by itself; 0 is never.
   dragTo(list, o) {
-    list = [].concat(list); for (const q of list) if (!q.home) q.home = { x: q.x, y: q.y, s: q.s, r: q.r, z: q.z };
+    list = [].concat(list); for (const q of list) if (!q.home) q.home = this.restOf(q);
     return new Promise(ok => { this.w = { kind: 'drag', list, ok, hint: o.hint || list[0], to: typeof o.to === 'function' ? o.to : () => o.to, ghost: o.ghost, over: o.over, let: o.let, calm: o.calm, hands: o.hands, mark: o.mark !== false, held: null, miss: 0, vx: 0, vy: 0 }; this.idle = 0; });
   }
+  // Where a thing comes to rest: the place it is still moving to, or else the place where it is. A thing that is taken while it comes in from outside must not go back there.
+  restOf(q) { const h = { x: q.x, y: q.y, s: q.s, r: q.r, z: q.z }; for (const t of this.tw) if (t.o === q) for (const k of t.keys) if (k in h) h[k] = t.props[k]; return q.fly && q.goal ? Object.assign(h, q.goal) : h; }
+  // and wherever that is, its middle stays in the picture, so that it can always be taken again
+  inView(q, h) { const c = q.mid(), dx = c.x - q.x, dy = c.y - q.y, m = 60; return { ...h, x: clamp(h.x + dx, View.L + m, View.R - m) - dx, y: clamp(h.y + dy, View.T + m, View.B - m) - dy }; }
   hold(id, q, x, y) {
     const w = this.w, f = this.touch.get(id); if (f) f.w = null; this.tw = this.tw.filter(t => { if (t.o !== q || !t.keys.some(k => 'xyrs'.includes(k))) return true; t.ok(); return false; }); q.fly = null; q.lag = (q.lag || 0) + 1; const c = q.mid(), up = Math.min(56, (q.box().y1 - q.box().y0) * .3); w.held = q; w.id = id; w.far = 0; w.x0 = x; w.y0 = y; w.dx = q.x - c.x; w.dy = q.y - c.y - up; w.gx = q.x - x; w.gy = q.y - y; w.k = 0; w.x = w.px = x; w.y = w.py = y; w.vx = w.vy = 0;
     this.layer(q, 70); this.to(q, { s: q.home.s * 1.1, r: 0 }, .14); Sound.sfx('pop', { vol: .45, rate: 1.25 }); this.idle = 0; if (o_look(this)) for (const a of this.items) if (a instanceof Actor && a.counter) a.look(x, y);
@@ -114,7 +118,7 @@ class Scene {
   }
   // let go on the way: the thing waits there for a moment, so that the finger can take it again and go on
   linger(q) { const n = q.lag = (q.lag || 0) + 1; this.wait(1.1).then(() => { if (!q.gone && q.lag === n) this.slideHome(q); }); }
-  slideHome(q) { const h = q.home; return this.to(q, { x: h.x, y: h.y, s: h.s, r: h.r }, .38, Ease.back).then(() => { if (!q.gone && !(this.w && this.w.held === q)) this.layer(q, h.z); }); }
+  slideHome(q) { const h = this.inView(q, q.home); return this.to(q, { x: h.x, y: h.y, s: h.s, r: h.r }, .38, Ease.back).then(() => { if (!q.gone && !(this.w && this.w.held === q)) this.layer(q, h.z); }); }
   // Following a line: the finger starts near one end, or near the tool, and goes along to the star. o.path(p) gives the point for p from 0 to 1.
   // If it lifts or wanders off, the tool waits where it is, and the finger goes on from there: short strokes add up. A loose line can be drawn anywhere, as long as the way is right.
   // o.flip() turns the line round, for a finger that starts at the star.
@@ -178,6 +182,7 @@ class Scene {
     for (const m of [...this.tm]) { if (m.dead) { this.tm.splice(this.tm.indexOf(m), 1); continue; } if (m.rep) { m.t += dt; if (m.t >= m.sec) { m.t -= m.sec; m.fn(); } } else if ((m.t -= dt) <= 0) { this.tm.splice(this.tm.indexOf(m), 1); m.ok(); } }
     for (const o of [...this.items]) { if (o.fly) o.fly(); o.update(dt); }
     for (const p of this.fx) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; } this.fx = this.fx.filter(p => p.t < p.life);
+    if (this.w && this.w.kind === 'drag' && this.w.held && !this.touch.has(this.w.id)) this.letGo();
     { const w = this.w, q = w && w.kind === 'drag' && w.held; if (q) { const f = Math.min(1, dt * 14); w.vx += ((w.x - w.px) / dt - w.vx) * f; w.vy += ((w.y - w.py) / dt - w.vy) * f; w.px = w.x; w.py = w.y; w.k = Math.min(1, w.k + dt * 9); const e = w.k, tx = w.x + w.gx * (1 - e) + w.dx * e, ty = w.y + w.gy * (1 - e) + w.dy * e; q.x += (tx - q.x) * Math.min(1, dt * 34); q.y += (ty - q.y) * Math.min(1, dt * 34); if (w.over) w.over(q, this.inside(q), dt); if (w.calm && w.held === q) { const c = w.calm(q); q.still = c && w.far > 30 && Math.hypot(w.vx, w.vy) < 130 && this.inside(q) ? (q.still || 0) + dt : 0; if (q.still > c) { q.still = 0; this.letGo(); } } } }
     if (this.tick) this.tick(dt); this.help(dt);
   }
@@ -259,7 +264,10 @@ function frame(now) {
 
 // ---- touch: every finger counts, because small hands often rest on the screen
 const at = e => [e.clientX / View.S + View.L, e.clientY / View.S + View.T];
-cv.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); if (scene && Wipe.k < .5) scene.press(e.pointerId, ...at(e)); });
+// The iPad can take a finger away without saying so, for example when the Dock or a message slides in. The first finger that comes down again, or the page going out of sight, ends every older touch.
+const letAllGo = but => { if (scene) for (const id of [...scene.touch.keys()]) if (id !== but) scene.release(id); };
+cv.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); if (e.isPrimary) letAllGo(e.pointerId); if (scene && Wipe.k < .5) scene.press(e.pointerId, ...at(e)); });
+for (const n of ['blur', 'pagehide']) addEventListener(n, () => letAllGo()); document.addEventListener('visibilitychange', () => { if (document.hidden) letAllGo(); });
 cv.addEventListener('pointermove', e => { if (!scene) return; const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const q of list.length ? list : [e]) scene.move(e.pointerId, ...at(q)); });
 for (const n of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(n, e => { if (scene) scene.release(e.pointerId); });
 for (const n of ['gesturestart', 'dblclick', 'contextmenu', 'selectstart', 'dragstart']) document.addEventListener(n, e => e.preventDefault());
