@@ -159,7 +159,7 @@ class Actor {
   }
 
   arm(g, side, a, len = .98) {
-    const im = ART[this.id + '_arm'];
+    const im = ART[this.id + '_arm']; Shade.arm(g, this.id, side, a, .98, len);
     g.save(); g.translate(side * 98, -270); if (side > 0) g.scale(-1, 1); g.rotate(a); im.draw(g, 0, 0, .98, len); g.restore();
   }
 
@@ -170,7 +170,7 @@ class Actor {
     let aL = this.hidePaw === -1 ? .14 : this.armL, aR = this.hidePaw === 1 ? .14 : this.armR;      // the arm that holds a tool is drawn by the kitchen
     if (this.waveT > 0) aR = 2.45 + Math.sin(this.t * 13) * .28;
     g.save(); g.globalAlpha *= this.alpha; g.translate(this.x, this.y); g.scale(this.flip ? -k : k, k);
-    if (!this.noShadow) { g.fillStyle = 'rgba(60,34,16,.2)'; g.beginPath(); g.ellipse(0, -4, 176 - hop * .5, 24, 0, 0, TAU); g.fill(); }
+    if (!Shade.actor(g, this, hop) && !this.noShadow) { g.fillStyle = 'rgba(60,34,16,.2)'; g.beginPath(); g.ellipse(0, -4, 176 - hop * .5, 24, 0, 0, TAU); g.fill(); }
     const duck = this.counter ? this.curl : 0, ball = this.counter ? 0 : this.curl;                                                        // Bramble curls up, or ducks behind the worktop
     g.translate(0, -hop + duck * 168); g.rotate(this.lean + Math.sin(this.t * .9) * .008 * (w.sway || 1)); g.scale((1 - sq * .6) * (this.spin ? Math.cos(this.spin) || .02 : 1), 1 + sq);
     if (ball > .5 && ART[this.id + '_ball']) { const u = clamp((ball - .5) * 2, 0, 1); g.rotate(this.roll); ART[this.id + (this.peep ? '_peep' : '_ball')].draw(g, 0, 0, 1.3 + (1 - u) * .12, 1.3 - (1 - u) * .1); g.restore(); return; }

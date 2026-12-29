@@ -1,9 +1,9 @@
 // Packing the lunch. The child picks a lunchbox (or goes off to decorate one), slides the food in, chooses the sides and puts the lid on, and a cloth ties itself round it.
 // Load it after boxes.js and onigiri.js, and before friends.js. It also draws the lunchbox at the picnic and at the table.
 const BOX_K = .76, lookNow = () => Boxes.clean(Game.look || Game.box || Boxes.presets[0]);
-const boxProp = (S, x, y, p) => S.add(new Prop(null, x, y, { w: 620, h: 440, paint: (g, q) => Boxes.base(g, q.look), ...p }));
-const lidProp = (S, x, y, p) => S.add(new Prop(null, x, y, { w: 620, h: 440, paint: (g, q) => Boxes.lid(g, q.look), over: lidOver, stuck: [], ...p }));
-const wrapProp = (S, x, y, p) => S.add(new Prop(null, x, y, { w: 620, h: 440, paint: (g, q) => Boxes.wrapped(g, q.look), ...p }));
+const boxProp = (S, x, y, p) => S.add(new Prop(null, x, y, { w: 620, h: 440, shade: Shade.box, paint: (g, q) => Boxes.base(g, q.look), ...p }));
+const lidProp = (S, x, y, p) => S.add(new Prop(null, x, y, { w: 620, h: 440, shade: Shade.box, paint: (g, q) => Boxes.lid(g, q.look), over: lidOver, stuck: [], ...p }));
+const wrapProp = (S, x, y, p) => S.add(new Prop(null, x, y, { w: 620, h: 440, shade: Shade.cloth, paint: (g, q) => Boxes.wrapped(g, q.look), ...p }));
 
 // ---- what is in the box. Every lunchbox has its own places for the main dish and the sides.
 const mainFit = (a, m) => Math.min(1.02, Math.min(m.w, m.h) / Math.max(a.w, a.h));
@@ -40,7 +40,7 @@ async function openBox(S, rumi, pal, after, more) {
   else {
     const own = Game.box ? Boxes.clean(Game.box) : null, n = own ? 2 : 3, all = Boxes.presets, list = [...(own ? [{ look: own, own }] : [])]; Game.shelf ??= Math.random() * all.length | 0; for (let i = 0; i < n; i++) list.push({ look: { ...all[(Game.shelf + i) % all.length], cloth: Boxes.cloths[(Game.shelf + i) % Boxes.cloths.length] } }); list.push({ brush: true });
     await Promise.all([own && Boxes.load(own), ...list.filter(q => q.look && !q.own).map(q => Boxes.pic('thumb_' + q.look.shape))]);
-    const tiles = list.map((q, i) => S.add(new Prop(null, 106 + i * 196, 1240, { z: 10, s: .29, w: 620, h: 440, pad: 6, pickOne: q, paint: q.brush ? paintTile : q.own ? g => Boxes.thumb(g, q.own) : g => { const a = ART['thumb_' + q.look.shape]; if (a) a.draw(g, 0, 0); } })));
+    const tiles = list.map((q, i) => S.add(new Prop(null, 106 + i * 196, 1240, { z: 10, s: .29, w: 620, h: 440, pad: 6, pickOne: q, shade: () => q.look && !q.brush && Shade.box(q), paint: q.brush ? paintTile : q.own ? g => Boxes.thumb(g, q.own) : g => { const a = ART['thumb_' + q.look.shape]; if (a) a.draw(g, 0, 0); } })));
     tiles.forEach((q, i) => S.wait(i * .12).then(() => { Sound.sfx('pop', { rate: 1 + i * .1 }); S.to(q, { y: 610 }, .55, Ease.back); })); await S.wait(.7); S.ask('box'); let k = 0; const hint = { mid: () => tiles[(S.t / 1.8 | 0) % tiles.length].mid() }, beat = S.every(1.1, () => tiles[k++ % tiles.length].squish(1.6)), got = await S.tapOn(tiles, { hint }); beat.stop();
     Sound.sfx('choose'); S.stars(got.x, got.y, 12); got.squish(3); for (const q of tiles) if (q !== got) leave(S, q, 0, 640);
     if (got.pickOne.brush) { S.react(pal, 'wow'); Game.after = after; Game.made = true; await S.wait(.7); return null; }

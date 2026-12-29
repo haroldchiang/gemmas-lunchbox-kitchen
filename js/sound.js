@@ -25,8 +25,10 @@ const Sound = (() => {
 
   // short recordings are joined into a few larger files: fetch the file once, then cut out the piece that is wanted
   const packs = new Map();
+  // some places where files are kept write a note (an ID3 tag) at the front of a sound file; the pieces are counted from the end of that note
+  const bare = b => { let i = 0; for (const u = new Uint8Array(b); u[i] === 73 && u[i + 1] === 68 && u[i + 2] === 51;) i += 10 + (u[i + 6] << 21 | u[i + 7] << 14 | u[i + 8] << 7 | u[i + 9]); return i ? b.slice(i) : b; };
   function bytes(path) {
-    const at = (window.SOUND_AT || {})[path], url = at ? at[0] : file(path); const get = () => fetch(url).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer(); });
+    const at = (window.SOUND_AT || {})[path], url = at ? at[0] : file(path); const get = () => fetch(url).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer(); }).then(b => at ? bare(b) : b);
     if (!at) return get(); if (!packs.has(url)) { const p = get(); packs.set(url, p); p.catch(() => packs.delete(url)); for (const k of [...packs.keys()].filter(k => k.startsWith('dishes/')).slice(0, -3)) packs.delete(k); } return packs.get(url).then(b => b.slice(at[1], at[1] + at[2]));
   }
   function load(path) {

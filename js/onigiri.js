@@ -6,9 +6,10 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 // ---- a finished rice ball, whole or with bites taken out of it
 const oniCache = {};
 function oniPicture(f, bites, nori = 1) {
-  const key = f + bites + nori; if (oniCache[key]) return oniCache[key];
+  const key = f + bites + nori + Garnish.faceKey(); if (oniCache[key]) return oniCache[key];
   const c = canvas(600, 600), g = c.getContext('2d'); g.scale(2, 2); ART.rb3.draw(g, 150, 260); if (f) ART['top_' + f].draw(g, 150, 46, .82);
   if (nori) { g.save(); g.beginPath(); g.moveTo(102, 148); g.lineTo(198, 148); g.lineTo(200, 266); g.lineTo(100, 266); g.clip(); ART.nori_sheet.draw(g, 150, 268, .92, .72); g.restore(); }
+  if (nori) { g.save(); g.translate(150, 260); Garnish.face(g, bites); g.restore(); }
   const cut = [[[150, 26, 30], [118, 40, 24], [182, 40, 24], [150, 52, 30]], [[188, 92, 34], [160, 86, 30], [212, 122, 30], [130, 78, 22], [204, 62, 30]], [[104, 62, 44], [70, 100, 24], [96, 118, 34], [126, 116, 34], [160, 128, 32], [78, 160, 34], [110, 158, 32]]];
   if (bites) {
     g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < bites; i++) for (const [x, y, r] of cut[i]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
@@ -115,7 +116,7 @@ SCENES.cook = { bg: 'bg_kitchen', music: 'asia_japan', voice: ['wash_tap', 'wash
   const f = Game.filling, rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true }); sides(S, rumi, pal);
   S.strip = new Strip(['soap', 'wash_bowl', 'clock', 'pot', 'salt_jar', 'bowl_' + f, 'rb3', 'nori_sheet']); const K = { S, f, rumi, pal, friend: Game.friend, told: Game.told = Game.told || {} };
   const steps = [washHands, washRice, soakRice, cookRice, wetAndSalt, fillRice, pressRice, wrapRice]; Sound.ready(SCENES.cook.voice);
-  for (let i = Game.from || 0; i < steps.length; i++) { S.strip.next(i); Game.step = steps[i].name; await steps[i](K); await Surprises.rice(K, steps[i].name, steps[i + 1]); } Game.from = 0; Game.step = ''; return 'pack';
+  for (let i = Game.from || 0; i < steps.length; i++) { S.strip.next(i); Game.step = steps[i].name; await steps[i](K); await Garnish.rice(K, steps[i].name); await Surprises.rice(K, steps[i].name, steps[i + 1]); } Game.from = 0; Game.step = ''; return 'pack';
 } };
 
 async function washHands(K) {

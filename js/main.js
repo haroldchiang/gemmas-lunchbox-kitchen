@@ -45,7 +45,7 @@ function dishList() {
   const box = el('dishlist'); if (box.childElementCount) return; const make = (tag, text, to, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; to.append(n); return n; };
   for (const m of [RICE_BALL, ...MENU]) {
     const d = make('details', '', box), t = make('summary', '', d), pic = ART['sticker_' + m.id]; if (pic) { const i = make('img', '', t); i.src = pic.img.src; i.alt = ''; } make('span', m.name, t); make('span', m.country, t, 'where');
-    make('p', 'Allergens in the recipe: ' + m.allergens.join(', ') + '.' + (m.spicy === true ? ' This dish is spicy.' : m.spicy === 'optional' ? ' The chilli is optional.' : ''), d); const p = make('p', m.sources.length > 1 ? 'Recipes: ' : 'Recipe: ', d); m.sources.forEach((q, i) => { if (i) p.append('; '); const a = make('a', q.title, p); a.href = q.url; a.target = '_blank'; a.rel = 'noopener'; }); p.append('.');
+    make('p', 'Allergens in the recipe: ' + m.allergens.join(', ') + '.' + (m.spicy === true ? ' This dish is spicy.' : m.spicy === 'optional' ? ' The chilli is optional.' : '') + (TOPPING_ALLERGENS[m.id] ? ' The toppings to choose from can add ' + TOPPING_ALLERGENS[m.id] + '.' : ''), d); const p = make('p', m.sources.length > 1 ? 'Recipes: ' : 'Recipe: ', d); m.sources.forEach((q, i) => { if (i) p.append('; '); const a = make('a', q.title, p); a.href = q.url; a.target = '_blank'; a.rel = 'noopener'; }); p.append('.');
   }
   sideList(box, make);
 }

@@ -18,6 +18,7 @@ function paintBack() {
   const { S, dpr, L, T, B, vw } = View, a = scene && ART[scene.bg]; bx.setTransform(1, 0, 0, 1, 0, 0); bx.fillStyle = '#e8d3ac'; bx.fillRect(0, 0, back.width, back.height); if (!a) return;
   const f = Math.max(1, (vw + 4) / 1760, (454 - T) / 740, (B + 4 - 450) / 580), k = S * dpr; bx.setTransform(k * f, 0, 0, k * f, (400 - 400 * f - L) * k, (450 - 450 * f - T) * k); a.draw(bx, -480 + a.ax, -290 + a.ay);
   if (scene.counter && ART[scene.counter]) ART[scene.counter].draw(bx, 400, 450);
+  bx.setTransform(k, 0, 0, k, -L * k, -T * k); Shade.room(bx, scene);
 }
 const glow = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), q = g.createRadialGradient(128, 128, 20, 128, 128, 128); q.addColorStop(0, 'rgba(255,250,200,.95)'); q.addColorStop(.55, 'rgba(255,232,130,.5)'); q.addColorStop(1, 'rgba(255,220,90,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return c; })();
 
@@ -35,7 +36,7 @@ class Prop {
     this.sqV += (-this.squash * 230 - this.sqV * 13) * dt; this.squash = clamp(this.squash + this.sqV * dt, -.3, .3); if (this.tick) this.tick(dt);
   }
   draw(g) {
-    if (this.a <= .003) return; g.save(); g.globalAlpha *= this.a;
+    if (this.a <= .003) return; g.save(); g.globalAlpha *= this.a; Shade.prop(g, this);
     if (this.glow > .02) { const c = this.mid(), b = this.box(), k = (1.5 + Math.sin(this.t * 4) * .1) * Math.max(b.x1 - b.x0, b.y1 - b.y0, 120) * .62; const old = g.globalAlpha; g.globalAlpha = old * this.glow * (.72 + Math.sin(this.t * 4) * .2); g.drawImage(glow, c.x - k, c.y - k, 2 * k, 2 * k); g.globalAlpha = old; }
     g.translate(this.x, this.y + (this.bob ? Math.sin(this.t * 3.2) * this.bob : 0)); g.rotate(this.r + Math.sin(this.wob * 26) * .16 * this.wob); g.scale(this.s * this.sx * (1 - this.squash * .7), this.s * this.sy * (1 + this.squash));
     if (this.paint) this.paint(g, this); else if (this.art) this.art.draw(g, 0, 0); if (this.over) this.over(g, this); g.restore();
@@ -150,7 +151,7 @@ class Scene {
     for (const o of this.items) {
       upTo(o.z); if (!o.counter) { o.draw(g); continue; }
       g.save(); g.beginPath(); g.rect(L - 60, T - 200, vw + 120, 452 - T + 200); g.clip(); o.draw(g); g.restore();                      // a friend who stands behind the worktop
-      const paw = ART[o.id + '_paw']; for (const m of [-1, 1]) { const arm = m < 0 ? o.armL : o.armR; if (o.alpha > .5 && Math.abs(arm - .14) < .5 && !o.noPaws && o.hidePaw !== m) paw.draw(g, o.x + m * 84 * o.s, 455 + (o.hopT > 0 ? -6 : 0), .72 * o.s); }
+      const paw = ART[o.id + '_paw']; for (const m of [-1, 1]) { const arm = m < 0 ? o.armL : o.armR; if (o.alpha > .5 && Math.abs(arm - .14) < .5 && !o.noPaws && o.hidePaw !== m) { Shade.spot(g, o.x + m * 84 * o.s + 9, 474, 56 * o.s / .74, 17, .5); paw.draw(g, o.x + m * 84 * o.s, 455 + (o.hopT > 0 ? -6 : 0), .72 * o.s); } }
     }
     upTo(1e9); if (this.strip) this.strip.draw(g);
     const h = this.hand; if (h.a > .01) { if (h.ring) { g.globalAlpha = h.a * (1 - h.ring) * .9; g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.arc(h.rx, h.ry, 18 + h.ring * 46, 0, TAU); g.stroke(); } g.globalAlpha = h.a * (this.w && this.w.kind !== 'tap' ? h.f ?? 1 : 1); ART.hand.draw(g, h.x, h.y, .82 * h.s); g.globalAlpha = 1; }
