@@ -112,8 +112,9 @@ const teach = (S, K, id) => { if (K.told[id] || !S.w || S.w.held || S.w.down) re
 const shapes = {}; function shapeOf(n) { if (shapes[n] && shapes[n].of === ART[n]) return shapes[n]; const a = ART[n], c = canvas(Math.ceil(a.w), Math.ceil(a.h)), g = c.getContext('2d'); a.draw(g, a.ax, a.ay); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fffdf2'; g.fillRect(0, 0, a.w, a.h); c.of = a; return shapes[n] = c; }
 
 // ---- pouring to the mark. The jug tips for as long as the finger holds it over the pan, and a measuring glass fills up. Let go when it reaches the star.
+// The glass fills more slowly in the green part, and more slowly after each spill. After the third spill Rumi pours.
 const MEASURE = ['kettle', 'milk', 'stock', 'kaya_toast_coconut', 'butter_chicken_cream', 'tamagoyaki_dashi', 'mapo_cornflour', 'lasagne_white_bowl', 'oil', 'soy_sauce'];
-const GOOD = [.58, 1], FULL = 1.13;
+const GOOD = [.5, 1.04], FULL = 1.17, FLOW = [[.27, .15], [.23, .13], [.2, .11]];
 function glassPaint(g, p) {
   const W = 46, H = 172, top = -H / 2, y = v => H / 2 - 12 - v / 1.2 * (H - 26), w = v => W * (.8 + .2 * v / 1.2), v = p.v, c = p.c, lit = v >= GOOD[0] && v <= FULL; g.save(); g.fillStyle = 'rgba(60,34,16,.24)'; g.beginPath(); g.ellipse(6, H / 2 + 2, W * 1.15, 13, 0, 0, TAU); g.fill();
   g.strokeStyle = 'rgba(214,238,246,.9)'; g.lineWidth = 11; g.beginPath(); g.moveTo(W * .9, -46); g.bezierCurveTo(W * 2, -50, W * 1.9, 46, W * .84, 40); g.stroke(); g.strokeStyle = 'rgba(120,160,176,.55)'; g.lineWidth = 2; g.stroke();
@@ -124,16 +125,23 @@ function glassPaint(g, p) {
   const t = p.t, k = lit ? 1.2 + Math.sin(t * 10) * .14 : .92; g.save(); g.translate(-W - 14, y(.8)); if (lit) { g.globalAlpha = .9; g.drawImage(glow, -56, -56, 112, 112); g.globalAlpha = 1; } star(g, 0, 0, .66 * k, !lit); g.restore(); g.restore();
 }
 function measured(K, s, p, z) {
-  const { S, food, pal } = K, how = HOW[p.pic] || ['pour', '#d5ecf5'], c = hex(how[1]), side = p.side, a = p.art, top = a.ay * p.s, tilt = side * -1.95, mx = 400 + side * 26, my = 462, px = mx - Math.sin(tilt) * top, py = my + Math.cos(tilt) * top, hx = 400 + side * 150, hy = 470; let glass = null, stream = null, on = false, v = 0, miss = 0, tries = 0, lit = false, from = 0, at = 0, self = false;
+  const { S, food, pal, rumi } = K, how = HOW[p.pic] || ['pour', '#d5ecf5'], c = hex(how[1]), side = p.side, a = p.art, top = a.ay * p.s, tilt = side * -1.95, mx = 400 + side * 26, my = 462, px = mx - Math.sin(tilt) * top, py = my + Math.cos(tilt) * top, hx = 400 + side * 150, hy = 470; let glass = null, stream = null, on = false, v = 0, miss = 0, tries = 0, lit = false, from = 0, at = 0;
   const jet = want => { if (want === on) return; on = want; if (on) { stream = stream || waterStream(S, mx, my + 4, 124, 39, { c, thick: p.pic !== 'kettle', wide: /sauce|mirin|sake|oil|vinegar|ghee/.test(p.pic) ? 9 : 14 }); flow(S, stream, true); Sound.sfx('pour', { vol: .8, gap: .4 }); Sound.loop('pour_loop', true, .5); } else { flow(S, stream, false); Sound.loop('pour_loop', false); } };
   const level = x => { v = x; if (glass) glass.v = x; food.at = from + (at - from) * Math.min(1, v / .8); };
-  const spill = () => { jet(false); miss++; Sound.sfx('miss'); Sound.sfx('splash'); S.react(pal, 'oops'); S.say('pour_much'); for (let i = 0; i < 16; i++) S.puff(null, glass.x + rand(-40, 40), glass.y - 90, { dot: rgba([...c, 1]), vx: rand(-130, 130), vy: rand(-210, -60), g: 760, s: rand(1.4, 2.8), life: .6, z: 46 }); p.home = { ...p.home, x: hx, y: hy, r: 0, z: 40 }; if (S.w) { S.w.held = null; S.w.list = [p]; S.w.hint = p; S.idle = 0; } p.tip = 0; S.to(p, { x: hx, y: hy, r: 0, s: p.home.s }, .3); lit = false; const q = { v }; S.to(q, { v: 0 }, .5); const drain = S.every(.02, () => { level(q.v); if (q.v <= .001) drain.stop(); }); };
+  const spill = () => { jet(false); miss++; Sound.sfx('miss'); Sound.sfx('splash'); S.react(pal, 'oops'); if (miss < 3) S.say('pour_much'); for (let i = 0; i < 16; i++) S.puff(null, glass.x + rand(-40, 40), glass.y - 90, { dot: rgba([...c, 1]), vx: rand(-130, 130), vy: rand(-210, -60), g: 760, s: rand(1.4, 2.8), life: .6, z: 46 }); p.home = { ...p.home, x: hx, y: hy, r: 0, z: 40 }; if (S.w) { S.w.held = null; S.w.list = [p]; S.w.hint = p; S.idle = 0; } p.tip = 0; S.to(p, { x: hx, y: hy, r: 0, s: p.home.s }, .3); lit = false; const q = { v }; S.to(q, { v: 0 }, .5); const drain = S.every(.02, () => { level(q.v); if (q.v <= .001) drain.stop(); }); if (miss > 2) rescue(); };
+  const star = () => { lit = true; Sound.sfx('ding', { vary: 0 }); glass.squish(1.4); S.stars(glass.x - 40, glass.y - 30, 6); };
+  // Rumi takes the jug, pours up to the star and stops
+  const rescue = async () => {
+    const w = S.w; if (w) { w.list = []; w.quiet = true; } S.line = null; Sound.ready(['help_done']); rumi.act('nod'); S.noise(rumi, 'happy', .7); S.say('help_pour'); await S.wait(.9);
+    const arm = armFor(S, rumi, p, [0, -a.ay * .52]), q = { v: 0 }; await S.wait(.4); await S.to(p, { x: px, y: py, r: tilt }, .6, Ease.io); jet(true); const run = S.every(.02, () => { level(q.v); if (q.v >= GOOD[0] && !lit) star(); }); await S.to(q, { v: .8 }, 3.1, t => t); run.stop(); level(.8); jet(false);
+    await S.to(p, { x: hx, y: hy, r: 0 }, .45, Ease.io); await S.say('help_done'); S.drop(arm); rumi.hidePaw = 0; S.noise(rumi, 'happy', .7); if (S.w === w) S.answer(p);
+  };
   return {
     over(q, inn, dt, now, goal) {
       if (!glass && inn) { from = now; at = goal; glass = S.add(new Prop(null, 400 - side * (View.wide ? 292 : 250), 392, { z: 25, s: .2, a: 0, v: 0, c, w: 120, h: 180, paint: glassPaint })); S.to(glass, { s: 1, a: 1 }, .3, Ease.back); }
-      const w = S.w, near = inn || (on && Math.hypot((w.x - z.x) / (z.rx * 1.3), (w.y - z.y) / (z.ry * 1.9)) < 1); q.tip = clamp((q.tip || 0) + (near ? dt : -dt) * 6, 0, 1); const e = Ease.io(q.tip); q.x += (px - q.x) * e; q.y += (py - q.y) * e; q.r = tilt * e; if (q.tip < .8) { jet(false); return; }
-      if (!near) { jet(false); return; } if (!on && !K.told.pour_first) { K.told.pour_first = true; S.say('pour_first'); } jet(true); const rate = miss > 1 ? .2 : miss ? .25 : .3; level(v + dt * rate); if (Math.random() < .3) S.steam(400, 520, 60, .3); if (v >= GOOD[0] && !lit) { lit = true; Sound.sfx('ding', { vary: 0 }); glass.squish(1.4); S.stars(glass.x - 40, glass.y - 30, 6); }
-      if (miss > 2 && v >= .8) { self = true; jet(false); w.held = null; S.answer(q); return; } if (v >= FULL) spill();
+      const w = S.w, near = inn || (on && Math.hypot((w.x - z.x) / (z.rx * 1.8), (w.y - z.y) / (z.ry * 2.6)) < 1); q.tip = clamp((q.tip || 0) + (near ? dt : -dt) * 6, 0, 1); const e = Ease.io(q.tip); q.x += (px - q.x) * e; q.y += (py - q.y) * e; q.r = tilt * e; if (q.tip < .8) { jet(false); return; }
+      if (!near) { jet(false); return; } if (!on && !K.told.pour_first) { K.told.pour_first = true; S.say('pour_first'); } jet(true); const rate = FLOW[Math.min(miss, 2)][v < GOOD[0] ? 0 : 1]; level(v + dt * rate); if (Math.random() < .3) S.steam(400, 520, 60, .3); if (v >= GOOD[0] && !lit) star();
+      if (v >= FULL) spill();
     },
     let(inn) {
       jet(false); if (v < .03) return 'home'; p.home = { ...p.home, x: hx, y: hy, r: 0, z: 40 }; if (v >= GOOD[0]) return 'done'; tries++; S.to(p, { x: hx, y: hy, r: 0 }, .25); p.tip = 0; S.w.list = [p]; S.w.hint = p; S.idle = 3; S.say('pour_more'); return 'stay';
@@ -169,7 +177,7 @@ async function playStep(K, s, next) {
     S.ask(say).then(() => { if (!begun) teach(S, K, 'line_first'); }); pal.look(400, 560); if (H) H.to(...path(0));
     for (; k < n; k++) {
       if (H) H.to(...path(0)); const from = food.at, to = (k + 1) / n * m;
-      await S.trace({ path, loose: true, width: 150, start: Math.max(rx * 1.05, ry * 1.5), touch: () => { begun = true; }, on: p => { if (H) H.to(...path(p)); if (!flip) food.at = from + (to - from) * p * .7; }, slip: () => { if (H && H.tool) H.tool.wobble(.7); Sound.sfx('miss', { vol: .5 }); S.react(pal, 'oops', { vol: .5 }); if (Sound.speaking !== 'line_first') S.say('line_first'); } });
+      await S.trace({ path, loose: true, width: 260, start: Math.max(rx * 1.4, ry * 2), touch: () => { begun = true; }, on: p => { if (H) H.to(...path(p)); if (!flip) food.at = from + (to - from) * p * .7; }, slip: () => { if (H && H.tool) H.tool.wobble(.7); Sound.sfx('miss', { vol: .5 }); S.react(pal, 'oops', { vol: .5 }); if (Sound.speaking !== 'line_first') S.say('line_first'); } });
       cook(true, .36); Sound.sfx(sound, { rate: 1 + k * .02, gap: 0 });
       if (flip) { S.to(food, { y: 520 }, .16, Ease.out); await S.to(food, { sy: .06 }, .16, Ease.in); food.at = to; S.to(food, { y: 596 }, .2, Ease.in); await S.to(food, { sy: 1 }, .2, Ease.out); st.squish(1.4); }
       else { if (!H) { await S.to(food, { y: 536 }, .16, Ease.out); S.to(food, { y: 596 }, .2, Ease.in); } await S.to(food, { at: to }, .22); }
@@ -178,7 +186,7 @@ async function playStep(K, s, next) {
   } else if (s.gesture === 'tap') {
     H && H.to(400, 596 - (H.lift || 0)); const spots = s.spots || (n > 1 ? [[-.36, -.1], [.32, .12], [0, 0], [-.2, .2], [.3, -.2]].map(([u, v]) => [u * rx * .8, v * ry]) : [[0, 0]]); let begun = false; S.ask(say).then(() => { if (!begun) teach(S, K, 'spot_first'); });
     for (let k = 0; k < n; k++) {
-      const [u, v] = spots[k % spots.length], q = { x: 400 + u, y: 596 + v }; await S.tapAt(q.x, q.y, 62); begun = true; if (H) await H.press(q.x, q.y);
+      const [u, v] = spots[k % spots.length], q = { x: 400 + u, y: 596 + v }; await S.tapAt(q.x, q.y); begun = true; if (H) await H.press(q.x, q.y);
       Sound.sfx(sound, { rate: 1 + k * .03, gap: 0 }); if (n > 1) S.say(['one', 'two', 'three', 'count_4', 'count_5'][k]); food.squish(-3); st.squish(.8); for (let i = 0; i < 7; i++) S.puff(null, q.x + rand(-40, 40), q.y - 10, { dot: 'rgba(255,250,235,.85)', vx: rand(-110, 110), vy: rand(-150, -50), g: 620, s: rand(.5, 1.1), life: .45, z: 29 }); S.to(food, { at: (k + 1) / n * m }, .28); if (H) { await S.wait(.1); H.to(400, 596 - (H.lift || 0)); } if (hot) cook(true, .36);
       if (k < n - 1) { S.line = say; await S.wait(.2); }
     } await S.wait(.25);

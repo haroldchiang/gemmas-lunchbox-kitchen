@@ -126,7 +126,7 @@ class Actor {
   settle() { const r = this.rest || { armL: .14, armR: .14, mood: 'calm' }; if (this.gest) { const q = this.gest.q; this.gest = null; if (q.end) q.end(this); } Object.assign(this, { lidTo: null, browTo: 0, spin: 0, lean: 0, tall: 0, chest: 0, jelly: 0, hatTo: 0, smirk: 0 }); Object.assign(this, { armLTo: r.armL, armRTo: r.armR, mood: r.mood, mouthTo: r.mouth || 0, nodTo: 0, tiltTo: r.tilt || (MANNERS[this.id] || {}).tilt || 0, lookToX: r.lookX || 0, lookToY: r.lookY || 0, tongue: 0 }); return this; }
   setRest(r) { this.rest = Object.assign({ armL: .14, armR: .14, mood: 'calm' }, r); return this.gest ? this : this.settle(); }
   look(x, y) { const h = this.headAt(); this.lookToX = clamp((x - h.x) / 260, -1, 1); this.lookToY = clamp((y - h.y) / 260, -1, 1); return this; }
-  far(x, y) { const dx = Math.abs(x - this.x) / (175 * this.k + 10), dy = Math.abs(y - (this.y - 330 * this.k)) / (350 * this.k + 10); return Math.max(dx, dy) <= 1 ? Math.hypot(dx, dy) : Infinity; }
+  far(x, y, more = 0) { const dx = Math.abs(x - this.x) / (175 * this.k + 34 + more), dy = Math.abs(y - (this.y - 330 * this.k)) / (350 * this.k + 34 + more); return Math.max(dx, dy) <= 1 ? Math.hypot(dx, dy) : Infinity; }
   mid() { return { x: this.x, y: this.y - 400 * this.k }; }
   wobble() { return this.hop(26); }
   hop(h = 60) { this.hopT = 1; this.hopH = h; return this; }

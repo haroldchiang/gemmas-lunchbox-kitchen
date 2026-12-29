@@ -197,7 +197,7 @@ async function cookRice(K) {
   Sound.sfx('click'); S.to(gas, { f: 0 }, .4); S.to(knob, { r: -.9 }, .3); Sound.loop('boil_loop', false); hot = .22; Sound.ready(['no_peek', 'lid_off', 'steam', 'fluff', 'fluffed']); await S.say('heat_off'); pal.act('peek', { dir: -1, sec: 2.6 }); S.noise(pal, 'wow', .7); await S.wait(.5); rumi.act('no', { sec: 2 }); S.say('no_peek');
   // the lid is the thing to leave alone now: lifting it lets the steam out, and the rest starts again
   await timed(S, { clock, auto: true, say: 'no_peek', minutes: 10, only: [lid], hint: lid, quiet: true, ready: 5.6,
-    start(miss) { if (miss) { rumi.act('no', { sec: 1.6 }); S.say('no_peek'); } }, show() {}, stop() {}, rang() { S.ask('lid_off'); },
+    start(miss, help) { if (miss && !help) { rumi.act('no', { sec: 1.6 }); S.say('no_peek'); } }, show() {}, stop() {}, rang(help) { if (!help) S.ask('lid_off'); },
     async fail() { lift(); Sound.sfx('steam'); for (let i = 0; i < 26; i++) S.wait(i * .03).then(() => S.steam(X, 415, 110, 1.1)); S.react(pal, 'oops'); await S.say('peek_soon'); await shut(); },
   });
   leave(S, clock, 300, 0); shake.stop(); steam.stop(); Sound.sfx('lid_off'); Sound.sfx('steam'); S.arc(lid, View.wide ? 60 : 96, 730, .7, 150, { s: .56, r: -.2 }); for (let i = 0; i < 34; i++) S.wait(i * .035).then(() => S.steam(X, 420, 130, 1.15)); S.to(pot, { water: 0 }, .8); S.react(pal, 'wow'); rumi.act('wow'); await S.say('steam'); rumi.act('sniff'); pal.act('sniff');
@@ -227,7 +227,7 @@ async function fillRice(K) {
 async function pressRice(K) {
   const { S, pal, rumi, ball, paws: [l, r] } = K; Sound.ready(['press_1', 'press_2', 'pressed', 'wrap', 'wrapped']); S.to(ball, { s: 1.22, y: 748 }, .4); S.to(l, { x: 204, y: 690, r: .4 }, .4); S.to(r, { x: 596, y: 690, r: -.4 }, .4);
   for (let i = 0; i < 3; i++) {
-    if (i === 0) S.ask('press'); else S.line = 'press'; await S.tapAt(...[[306, 640], [494, 640], [400, 492]][i], 62); Sound.sfx('squish', { rate: 1 + i * .08 }); S.to(l, { x: 252 }, .13, Ease.out); await S.to(r, { x: 548 }, .13, Ease.out); ball.squish(-5); ball.pic = ['rb1', 'rb2', 'rb3'][i]; S.react(i % 2 ? rumi : pal, ['giggle', 'happy', 'happy'][i], { vol: .6 }); await S.wait(.16); S.to(l, { x: 204 }, .25); S.to(r, { x: 596 }, .25);
+    if (i === 0) S.ask('press'); else S.line = 'press'; await S.tapAt(...[[306, 640], [494, 640], [400, 492]][i]); Sound.sfx('squish', { rate: 1 + i * .08 }); S.to(l, { x: 252 }, .13, Ease.out); await S.to(r, { x: 548 }, .13, Ease.out); ball.squish(-5); ball.pic = ['rb1', 'rb2', 'rb3'][i]; S.react(i % 2 ? rumi : pal, ['giggle', 'happy', 'happy'][i], { vol: .6 }); await S.wait(.16); S.to(l, { x: 204 }, .25); S.to(r, { x: 596 }, .25);
     if (i < 2) { const y = ball.y; S.say('press_' + (i + 1)); S.to(ball, { y: y - 46 }, .22, Ease.out); await S.to(ball, { r: .55 }, .24); ball.r = -.4; Sound.sfx('whoosh', { vol: .5 }); await S.to(ball, { r: 0, y }, .26, Ease.out); ball.squish(2); }
   }
   Sound.sfx('sparkle'); S.stars(400, 600, 14); await S.say('pressed');
@@ -249,7 +249,7 @@ async function wrapRice(K) {
   // one strip comes along to the rice ball, and the other two leave with the board
   const a = ART.nori_sheet, c = canvas(60 * 2, 124 * 2), q = c.getContext('2d'); q.scale(2, 2); q.translate(30, 62); q.rotate(Math.PI / 2); a.draw(q, 0, 84); ART.nori_strip = new Picture(c, { w: 60, h: 124 }); const sheet = S.prop('nori_strip', 400, 596, { z: 29, s: THIRDS.big }), rest = [K.board, K.sheet].filter(Boolean); K.board = K.sheet = null; if (rest.length) { rest[1].stages = rest[1].stages.slice(-1); rest[1].at = 0; leave(S, rest, 0, 720, .5); } S.to(ball, { x: 400, s: 1.22 }, .45); S.to(l, { x: 176, y: 712 }, .4); S.to(r, { x: 624, y: 712 }, .4); S.to(ball, { y: 616 }, .4);
   ball.wrap = 0; ball.top = 0; ball.over = (g, p) => { const W = 50, H = 118; g.save(); const up = H * p.wrap, down = (H + 12) * (1 - p.wrap); if (p.laid) { g.save(); g.beginPath(); g.rect(-W, 8, 2 * W, down); g.clip(); ART.nori_sheet.draw(g, 0, 8 + H + 12, .82, .76); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-W, 8, 2 * W, down); g.restore(); if (up > 1) { g.save(); g.beginPath(); g.rect(-W, 10 - up, 2 * W, up); g.clip(); ART.nori_sheet.draw(g, 0, 10, .82, .74); g.restore(); if (p.wrap < .98) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(-W, 10 - up, 2 * W, 5); } } } if (p.top > .01) ART['top_' + f].draw(g, 0, -210, .82 * p.top); g.restore(); };
-  await S.arc(sheet, 400, 659, .6, 40, { s: 2.03 }); Sound.sfx('nori'); ball.laid = true; S.drop(sheet); S.ask('wrap'); await S.trace({ path: p => [400, 744 - p * 236], loose: true, width: 130, start: 190, touch: () => Sound.sfx('nori', { vol: .6 }), on: p => { ball.wrap = p; } });
+  await S.arc(sheet, 400, 659, .6, 40, { s: 2.03 }); Sound.sfx('nori'); ball.laid = true; S.drop(sheet); S.ask('wrap'); await S.trace({ path: p => [400, 744 - p * 236], loose: true, width: 260, start: 310, touch: () => Sound.sfx('nori', { vol: .6 }), on: p => { ball.wrap = p; } });
   await S.to(ball, { wrap: 1 }, .15); ball.squish(3); Sound.sfx('nori'); await S.to(ball, { top: 1 }, .4, Ease.back); Sound.sfx('success'); S.stars(400, 560, 22); S.hearts(400, 480, 6); S.react(pal, 'happy'); S.react(rumi, 'happy', { quiet: true }); S.to(ball, { y: 650, s: 1.34 }, .5, Ease.back); await S.say('wrapped'); S.react(pal, 'purr'); await S.wait(.7);
 }
 

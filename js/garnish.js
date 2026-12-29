@@ -96,7 +96,7 @@ const Garnish = (() => {
     const food = K.food, [zx, zy, rx, ry] = d.zone, oy = d.out ? 152 : 0, Z = { x: 400 + zx, y: 596 + oy + zy, rx, ry }, on = []; Game.garnish = { dish: id, on };
     food.over = g => { for (const e of on) one(g, e, zx + e.u * rx, oy + zy + e.v * ry + (e.up || 0), e.k ?? 1); };
     // a place on the food for a point on the stage, never over the edge
-    const spot = (x, y) => { let u = (x - Z.x) / rx, v = (y - Z.y) / ry; const q = Math.hypot(u, v); if (q > 1) { u /= q; v /= q; } return { u, v }; };
+    const spot = (x, y) => { let u = (x - Z.x) / rx, v = (y - Z.y) / ry; const q = Math.hypot(u, v); if (q > .92) { u *= .92 / q; v *= .92 / q; } return { u, v }; };
     const list = plates(S, d.items), told = {}; let count = 0, b = null, bits = 0; await S.wait(.8); S.ask('gar_' + id); pal.act('peek', { dir: 1 });
     const over = (p, inn, dt) => { // a dish of small things is tipped and shaken for as long as it is over the food
       if (!p.bit) return; const live = inn && p.shed < T[p.gar].n && bits < MAXBITS; p.r += ((live ? Math.sin(S.t * 26) * .13 + .3 : 0) - p.r) * Math.min(1, dt * 14); if (!live) return; p.acc += dt * 26;

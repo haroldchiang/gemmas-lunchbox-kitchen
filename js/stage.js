@@ -22,13 +22,30 @@ function paintBack() {
 }
 const glow = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), q = g.createRadialGradient(128, 128, 20, 128, 128, 128); q.addColorStop(0, 'rgba(255,250,200,.95)'); q.addColorStop(.55, 'rgba(255,232,130,.5)'); q.addColorStop(1, 'rgba(255,220,90,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return c; })();
 
+// ---- How forgiving the game is. A little finger seldom lands where it aims, wanders on the way and lifts too soon, so every place reaches well beyond what is drawn.
+// Lengths are in stage units. On a 10.9-inch iPad held sideways, about 53 of them are 1 cm.
+const EASY = {
+  reach: 44,   // a tap or a pick-up counts this far outside the thing itself
+  least: 92,   // and never less than this far from its middle, in points on the screen
+  more: 34,    // each tap that misses adds this much
+  drop: 40,    // a thing may be let go this far outside its place
+  ring: 20,    // and the ring that shows the place is this much larger than the place
+  grow: .25,   // each miss makes a place, or the lane along a line, a quarter larger
+  lane: 116,   // a finger may be this far beside a line
+  start: 150,  // and may start this far before it
+};
+
 // Anything that stands on the stage: a picture, or a small painting made by code.
 class Prop {
   constructor(pic, x, y, p) { Object.assign(this, { pic, x, y, s: 1, sx: 1, sy: 1, r: 0, a: 1, z: 0, glow: 0, glowTo: 0, bob: 0, wob: 0, squash: 0, sqV: 0, t: Math.random() * 9, pad: 0, paint: null, over: null }, p); }
   get art() { return ART[this.pic]; }
   box() { const a = this.art, w = this.w || (a ? a.w : 160), h = this.h || (a ? a.h : 160), ax = this.w ? w / 2 : a ? a.ax : 80, ay = this.w ? h / 2 : a ? a.ay : 80, s = this.s; return { x0: this.x - ax * s, y0: this.y - ay * s, x1: this.x + (w - ax) * s, y1: this.y + (h - ay) * s }; }
   mid() { const b = this.box(); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; }
-  far(x, y) { const b = this.box(), min = 66 / View.S, c = this.mid(), hw = Math.max((b.x1 - b.x0) / 2 + 12, min) + this.pad, hh = Math.max((b.y1 - b.y0) / 2 + 12, min) + this.pad, dx = Math.abs(x - c.x) / hw, dy = Math.abs(y - c.y) / hh; return Math.max(dx, dy) <= 1 ? Math.hypot(dx, dy) : Infinity; }
+  // how far a finger is from the thing: up to 1 on the thing itself, a little more beside it, and Infinity when it is out of reach
+  far(x, y, more = 0) {
+    const b = this.box(), c = this.mid(), hw = Math.max(1, (b.x1 - b.x0) / 2), hh = Math.max(1, (b.y1 - b.y0) / 2), dx = Math.abs(x - c.x), dy = Math.abs(y - c.y); if (dx <= hw && dy <= hh) return Math.hypot(dx / hw, dy / hh) / 1.42;
+    const u = Math.max(0, dx - hw), v = Math.max(0, dy - hh), least = EASY.least / View.S, r = EASY.reach + this.pad + more; return u <= Math.max(r, least - hw) && v <= Math.max(r, least - hh) ? 1 + Math.hypot(u, v) / 1000 : Infinity;
+  }
   wobble(k = 1) { this.wob = k; return this; }
   squish(k = 3) { this.sqV = -k; return this; }
   update(dt) {
@@ -68,60 +85,88 @@ class Scene {
   stars(x, y, n = 12) { this.burst('fx_star', x, y, n, { s: .85 }); }
   hearts(x, y, n = 4) { for (let i = 0; i < n; i++) this.puff('fx_heart', x + rand(-50, 50), y + rand(-20, 20), { vx: rand(-20, 20), vy: rand(-110, -70), life: rand(1.1, 1.6), s: rand(.4, .75), vr: rand(-.6, .6), fade: .5 }); }
   // ---- waiting for the child
-  tapOn(list, o = {}) { list = [].concat(list); return new Promise(ok => { this.w = { kind: 'tap', list, ok, hint: o.hint || list[0], wrong: o.wrong, quiet: o.quiet }; if (!o.quiet) for (const q of list) if ((o.hint ? q === o.hint : true) && 'glowTo' in q) q.glowTo = .55; this.idle = 0; }); }
+  // the nearest thing in reach of a finger
+  nearest(list, x, y, more = 0, most = Infinity) { let best = null, d = Infinity; for (const q of list) { const f = q.far(x, y, more); if (f < d && f <= most) { d = f; best = q; } } return best && { q: best, d }; }
+  tapOn(list, o = {}) { list = [].concat(list); return new Promise(ok => { this.w = { kind: 'tap', list, ok, hint: o.hint || list[0], wrong: o.wrong, quiet: o.quiet, accept: o.accept, miss: 0 }; if (!o.quiet) for (const q of list) if ((o.hint ? q === o.hint : true) && 'glowTo' in q) q.glowTo = .55; this.idle = 0; }); }
   stroke(o) { return new Promise(ok => { this.w = Object.assign({ kind: 'stroke', way: 'any', zone: { x: 400, y: 600, rx: 210, ry: 110 }, need: 1200, got: 0, snd: 0, gap: 170, ok, x: o.zone ? o.zone.x : 400, y: o.zone ? o.zone.y : 600, on: null, down: false }, o); this.idle = 0; }); }
   // Dragging: the child moves one of the things to a place and lets go. A miss slides home, and each miss makes the place a little more forgiving.
   // o.to is { x, y, rx, ry }, or a function that gives the place for each thing. o.over(thing, inside, dt) runs while it is held; o.let(thing, inside) decides what happens when it is let go.
   dragTo(list, o) {
     list = [].concat(list); for (const q of list) if (!q.home) q.home = { x: q.x, y: q.y, s: q.s, r: q.r, z: q.z };
-    return new Promise(ok => { this.w = { kind: 'drag', list, ok, hint: o.hint || list[0], to: typeof o.to === 'function' ? o.to : () => o.to, ghost: o.ghost, over: o.over, let: o.let, hands: o.hands, mark: o.mark !== false, held: null, miss: 0 }; this.idle = 0; });
+    return new Promise(ok => { this.w = { kind: 'drag', list, ok, hint: o.hint || list[0], to: typeof o.to === 'function' ? o.to : () => o.to, ghost: o.ghost, over: o.over, let: o.let, hands: o.hands, mark: o.mark !== false, held: null, miss: 0, vx: 0, vy: 0 }; this.idle = 0; });
   }
   hold(id, q, x, y) {
-    const w = this.w; this.tw = this.tw.filter(t => { if (t.o !== q || !t.keys.some(k => 'xyrs'.includes(k))) return true; t.ok(); return false; }); q.fly = null; const c = q.mid(), up = Math.min(56, (q.box().y1 - q.box().y0) * .3); w.held = q; w.id = id; w.far = 0; w.x0 = x; w.y0 = y; w.dx = q.x - c.x; w.dy = q.y - c.y - up; w.gx = q.x - x; w.gy = q.y - y; w.k = 0; w.x = x; w.y = y;
+    const w = this.w, f = this.touch.get(id); if (f) f.w = null; this.tw = this.tw.filter(t => { if (t.o !== q || !t.keys.some(k => 'xyrs'.includes(k))) return true; t.ok(); return false; }); q.fly = null; q.lag = (q.lag || 0) + 1; const c = q.mid(), up = Math.min(56, (q.box().y1 - q.box().y0) * .3); w.held = q; w.id = id; w.far = 0; w.x0 = x; w.y0 = y; w.dx = q.x - c.x; w.dy = q.y - c.y - up; w.gx = q.x - x; w.gy = q.y - y; w.k = 0; w.x = w.px = x; w.y = w.py = y; w.vx = w.vy = 0;
     this.layer(q, 70); this.to(q, { s: q.home.s * 1.1, r: 0 }, .14); Sound.sfx('pop', { vol: .45, rate: 1.25 }); this.idle = 0; if (o_look(this)) for (const a of this.items) if (a instanceof Actor && a.counter) a.look(x, y);
   }
-  inside(q, slack = 1) { const w = this.w, t = w.to(q), c = q.mid(), k = (1 + Math.min(4, w.miss) * .14) * slack, f = (x, y) => Math.hypot((x - t.x) / (t.rx * k), (y - t.y) / (t.ry * k)) <= 1; return f(c.x, c.y) || f(w.x, w.y); }
+  // the place where a thing may be let go. It is larger than the ring that is drawn, and larger again after each miss, but it never reaches as far as the place the thing came from
+  room(q) {
+    const w = this.w, t = w.to(q), rx = Math.max(t.rx, 84) + EASY.drop, ry = Math.max(t.ry, 78) + EASY.drop, h = q.home, c = q.mid(); let k = 1 + Math.min(4, w.miss) * EASY.grow;
+    if (h) k = Math.min(k, Math.max(.75 * Math.hypot((h.x + c.x - q.x - t.x) / rx, (h.y + c.y - q.y - t.y) / ry), Math.min(t.rx / rx, t.ry / ry))); return { x: t.x, y: t.y, rx: rx * k, ry: ry * k };
+  }
+  inside(q) { const w = this.w, t = this.room(q), c = q.mid(), f = (x, y) => Math.hypot((x - t.x) / t.rx, (y - t.y) / t.ry) <= 1; return f(c.x, c.y) || f(w.x, w.y); }
+  // a quick flick towards the place carries the thing there
+  thrown(q) { const w = this.w, v = Math.hypot(w.vx, w.vy); if (v < 600) return false; const t = this.room(q); for (let d = 30; d <= Math.min(360, v * .3); d += 15) if (Math.hypot((w.x + w.vx / v * d - t.x) / t.rx, (w.y + w.vy / v * d - t.y) / t.ry) <= .9) return true; return false; }
   letGo() {
-    const w = this.w, q = w.held; if (!q) return; const inn = this.inside(q); w.held = null; if (w.let) { const r = w.let(q, inn); if (r === 'stay') return; if (r === 'done') return this.answer(q); } else if (inn) return this.answer(q);
-    if (w.far > 40) { w.miss++; this.idle = 1.5; } else { this.idle = 4.2; q.squish && q.squish(1.6); } this.slideHome(q);
+    const w = this.w, q = w.held; if (!q) return; const inn = w.far > 30 && (this.inside(q) || this.thrown(q)); w.held = null; if (w.let) { const r = w.let(q, inn); if (r === 'stay') return; if (r === 'done') return this.answer(q); } else if (inn) return this.answer(q);
+    if (w.far > 40) { w.miss++; this.idle = 1.5; this.linger(q); } else { this.idle = 4.2; q.squish && q.squish(1.6); this.slideHome(q); }
   }
+  // let go on the way: the thing waits there for a moment, so that the finger can take it again and go on
+  linger(q) { const n = q.lag = (q.lag || 0) + 1; this.wait(1.1).then(() => { if (!q.gone && q.lag === n) this.slideHome(q); }); }
   slideHome(q) { const h = q.home; return this.to(q, { x: h.x, y: h.y, s: h.s, r: h.r }, .38, Ease.back).then(() => { if (!q.gone && !(this.w && this.w.held === q)) this.layer(q, h.z); }); }
-  // Following a line: the finger starts at one end and goes along to the star. o.path(p) gives the point for p from 0 to 1. If it wanders off, or lets go early, the line starts again.
-  trace(o) { return new Promise(ok => { this.w = Object.assign({ kind: 'trace', ok, p: 0, best: 0, on: null, slip: null, width: 86, start: 120, down: false, miss: 0, mark: true }, o); const a = o.path(0), b = o.path(1); this.w.len = Math.hypot(b[0] - a[0], b[1] - a[1]); this.w.ux = (b[0] - a[0]) / this.w.len; this.w.uy = (b[1] - a[1]) / this.w.len; this.idle = 0; }); }
+  // Following a line: the finger starts near one end, or near the tool, and goes along to the star. o.path(p) gives the point for p from 0 to 1.
+  // If it lifts or wanders off, the tool waits where it is, and the finger goes on from there: short strokes add up. A loose line can be drawn anywhere, as long as the way is right.
+  // o.flip() turns the line round, for a finger that starts at the star.
+  trace(o) { return new Promise(ok => { this.w = Object.assign({ kind: 'trace', ok, p: 0, on: null, slip: null, width: EASY.lane, start: EASY.start, down: false, miss: 0, mark: true }, o); this.lay(this.w); this.idle = 0; }); }
+  lay(w) { const a = w.path(0), b = w.path(1); w.len = Math.hypot(b[0] - a[0], b[1] - a[1]); w.ux = (b[0] - a[0]) / w.len; w.uy = (b[1] - a[1]) / w.len; w.done = Math.max(.62, 1 - 44 / w.len); w.enough = clamp(1 - 75 / w.len, .45, .66); }
   tracing(x, y, first) {
-    const w = this.w, a = w.path(0), k = 1 + Math.min(4, w.miss) * .16, dx = x - a[0], dy = y - a[1], along = (dx * w.ux + dy * w.uy) / w.len, off = Math.abs(dx * w.uy - dy * w.ux);
-    if (first) { if (w.loose ? Math.hypot(x - (a[0] + w.ux * w.len / 2), y - (a[1] + w.uy * w.len / 2)) > w.start * k : off > w.width * k || Math.abs(along) * w.len > w.start * k) return false; w.down = true; w.p0 = along; w.off0 = off; this.idle = 0; if (w.touch) w.touch(); return true; }
-    if (!w.down) return; const p = clamp(w.loose ? along - w.p0 : along - Math.max(0, w.p0) * (1 - along), 0, 1); if (off - (w.loose ? w.off0 : 0) > w.width * k) { w.down = false; w.miss++; this.idle = 2.5; if (w.slip) w.slip(w.p); this.ease(w, 0); return; }
-    if (p > w.p) { w.p = Math.min(p, w.p + .34); this.idle = 0; if (w.on) w.on(w.p, x, y); if (w.p >= .93) { if (w.on) w.on(1, x, y); this.answer(true); } }
+    const w = this.w; if (w.ends) return true; let [ax, ay] = w.path(0), dx = x - ax, dy = y - ay, along = (dx * w.ux + dy * w.uy) / w.len; const k = 1 + Math.min(4, w.miss) * EASY.grow, wide = w.width * k, off = Math.abs(dx * w.uy - dy * w.ux);
+    if (first) {
+      if (w.loose) { if (Math.hypot(x - (ax + w.ux * w.len / 2), y - (ay + w.uy * w.len / 2)) > w.start * k) return false; }
+      else {
+        if (off > wide * .9 || along * w.len < -w.start * k || (along - 1) * w.len > w.start * k) return false;
+        if (along > .62 && w.p < .05 && w.flip) { w.flip(); this.lay(w); along = 1 - along; } if (along > w.p + .62 * (1 - w.p)) return false;
+      }
+      w.down = true; w.p0 = w.p; w.a0 = w.last = along; w.off0 = off; this.idle = 0; if (w.touch) w.touch(); return true;
+    }
+    if (!w.down) return; if (off - (w.loose ? w.off0 : 0) > wide) { w.down = false; w.miss++; this.idle = 2.5; if (w.slip) w.slip(w.p); return; }
+    const p = clamp(w.loose ? w.p + Math.max(0, along - w.last) : w.a0 > w.p0 ? w.p0 + (along - w.a0) * (1 - w.p0) / (1 - w.a0) : along, 0, 1); w.last = along;
+    if (p > w.p) { w.p = Math.min(p, w.p + .34); this.idle = 0; if (w.on) w.on(w.p, x, y); if (w.p >= w.done) this.finish(w); }
   }
-  ease(w, to) { const go = () => { if (this.w !== w || w.down) return; w.p = Math.max(to, w.p - .09); if (w.on) w.on(w.p); if (w.p > to) this.wait(.016).then(go); }; go(); }
+  // the last bit of a line goes by itself: from about 1 cm before the star while the finger moves, and from a little earlier when it lifts
+  finish(w) { w.ends = true; w.down = false; const go = () => { if (this.w !== w) return; w.p = Math.min(1, w.p + .08); if (w.on) w.on(w.p); if (w.p >= 1) this.answer(true); else this.wait(.016).then(go); }; go(); }
   // A spot to press: a tap counts when it lands on the star.
-  tapAt(x, y, r = 64, o = {}) { const p = this.spot && !this.spot.gone ? this.spot : this.spot = this.add(new Prop(null, x, y, { z: 22, a: 0, paint(g, q) { starSpot(g, q.t, r); } })); Object.assign(p, { x, y, w: r * 2 - 24, h: r * 2 - 24 }); this.to(p, { a: 1 }, .2); return this.tapOn(p, { hint: p, wrong: o.wrong }).then(() => { this.to(p, { a: 0 }, .1); }); }
+  tapAt(x, y, r = 78, o = {}) { const p = this.spot && !this.spot.gone ? this.spot : this.spot = this.add(new Prop(null, x, y, { z: 22, a: 0, paint(g, q) { starSpot(g, q.t, r); } })); Object.assign(p, { x, y, w: r * 2, h: r * 2 }); this.to(p, { a: 1 }, .2); return this.tapOn(p, { hint: p, wrong: o.wrong }).then(() => { this.to(p, { a: 0 }, .1); }); }
   answer(v) { const w = this.w; if (!w) return; this.w = null; this.idle = 0; if (w.list) for (const q of w.list) if ('glowTo' in q) q.glowTo = 0; w.ok(v); }
   progress(d, x, y) {
     const w = this.w; if (!w || w.kind !== 'stroke') return; w.got = Math.min(w.need, w.got + d); w.snd += d; this.idle = 0; if (w.sound && w.snd > w.gap) { w.snd = 0; Sound.sfx(w.sound, { pan: (x - 400) / 700 }); }
     if (w.on) w.on(w.got / w.need, d, x, y); if (w.got >= w.need) this.answer(true);
   }
   press(id, x, y) {
-    this.touch.set(id, { x, y, x0: x, y0: y }); this.puff(null, x, y, { ring: true, life: .42, s: .5, s1: 1.5, z: 90 }); const w = this.w;
-    if (w && w.kind === 'tap') { let best = null, d = Infinity; for (const q of w.list) { const f = q.far(x, y); if (f < d) { d = f; best = q; } } if (best) return this.answer(best); if (w.wrong && w.wrong(x, y)) return; }
-    if (w && w.kind === 'drag') { if (w.held) return; let best = null, d = Infinity; for (const q of w.list) { const f = q.far(x, y); if (f < d) { d = f; best = q; } } if (best) return this.hold(id, best, x, y); }
+    this.touch.set(id, { x, y, x0: x, y0: y, w: this.w }); this.puff(null, x, y, { ring: true, life: .42, s: .5, s1: 1.5, z: 90 }); const w = this.w;
+    if (w && w.kind === 'tap') { const got = this.nearest(w.list, x, y, (w.miss + (w.list.length < 2 ? 1 : 0)) * EASY.more); if (got && (!w.accept || w.accept(got.q, got.d))) return this.answer(got.q); if (w.wrong && w.wrong(x, y)) return; }
+    if (w && w.kind === 'drag') { if (w.held) return; const got = this.nearest(w.list, x, y, w.list.length < 2 ? EASY.more : 0); if (got) return this.hold(id, got.q, x, y); }
     if (w && w.kind === 'trace') { if (w.down) return; w.id = id; if (this.tracing(x, y, true)) return; }
     if (w && w.kind === 'stroke') { w.down = true; w.x = x; w.y = y; w.ang = null; if (w.tap) this.progress(w.need * w.tap, x, y); return; }
     if (this.pokeT <= 0) for (const a of [...this.items].reverse()) if (a instanceof Actor && !a.busy && a.hit(x, y) && !(a.counter && y > 452)) { a.act('trick'); this.pokeT = a.gest.d + .4; this.noise(a, 'trick'); this.hearts(a.headAt().x, a.headAt().y - 70, 3); return; }
-    if (w && w.kind === 'tap' && w.hint && w.hint.wobble) w.hint.wobble(.6);
+    if (w && w.kind === 'tap') { if (!w.timed) w.miss = Math.min(4, w.miss + 1); if (w.hint && w.hint.wobble) w.hint.wobble(.6); }
   }
   move(id, x, y) {
     const p = this.touch.get(id); if (!p) return; const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (d < 1) return; p.x = x; p.y = y; const w = this.w; if (!w) return;
-    if (w.kind === 'drag') { if (w.held && w.id === id) { w.x = x; w.y = y; w.far = Math.max(w.far, Math.hypot(x - w.x0, y - w.y0)); this.idle = 0; } return; }
+    // a finger that came down beside a thing can still slide on to it
+    if (w.kind === 'tap') { if (p.w === w && !w.timed && w.list.length < 3) { const got = this.nearest(w.list, x, y, 0, 1); if (got) this.answer(got.q); } return; }
+    if (w.kind === 'drag') { if (w.held && w.id === id) { w.x = x; w.y = y; w.far = Math.max(w.far, Math.hypot(x - w.x0, y - w.y0)); this.idle = 0; } else if (!w.held && p.w === w) { const got = this.nearest(w.list, x, y, 0, 1); if (got) this.hold(id, got.q, x, y); } return; }
     if (w.kind === 'trace') { if (w.id === id || !w.down) { w.id = id; if (w.down) this.tracing(x, y); else if (this.touch.has(id)) this.tracing(x, y, true); } return; }
     if (w.kind !== 'stroke') return; w.down = true; w.x = x; w.y = y;
-    // stirring counts when the finger really goes round the middle, inside the bowl
-    if (w.way === 'circle') { const z = w.zone, u = (x - z.x) / z.rx, v = (y - z.y) / z.ry, q = Math.hypot(u, v), a = Math.atan2(v, u); if (q > 1.45 || q < .16) { w.ang = null; return; } if (w.ang !== null && w.ang !== undefined) { let t = a - w.ang; t -= Math.round(t / TAU) * TAU; w.turn = (w.turn || 0) * .9 + t; if (Math.abs(t) < 1.2 && Math.abs(w.turn) > .05) this.progress(Math.min(Math.abs(t), .5) * CIRCLE, x, y); } w.ang = a; return; }
-    if (w.way === 'any' && Math.hypot((x - w.zone.x) / w.zone.rx, (y - w.zone.y) / w.zone.ry) > 1.4) return;
-    const v = { up: -dy, down: dy, left: -dx, right: dx }[w.way], gain = v === undefined ? d : Math.max(0, v); if (gain > 0) this.progress(Math.min(gain, 120), x, y);
+    // stirring counts most when the finger goes round the middle of the bowl. Going to and fro helps too, only less.
+    if (w.way === 'circle') {
+      const z = w.zone, u = (x - z.x) / z.rx, v = (y - z.y) / z.ry, q = Math.hypot(u, v), a = Math.atan2(v, u); if (q > 2.2) { w.ang = null; return; } let gain = q < 1.8 ? Math.min(d, 120) * .8 : 0;
+      if (q < .08) w.ang = null; else { if (w.ang !== null && w.ang !== undefined) { let t = a - w.ang; t -= Math.round(t / TAU) * TAU; w.turn = (w.turn || 0) * .9 + t; if (Math.abs(t) < 1.2 && Math.abs(w.turn) > .05) gain = Math.max(gain, Math.min(Math.abs(t), .5) * CIRCLE); } w.ang = a; } if (gain > 0) this.progress(gain, x, y); return;
+    }
+    if (w.way === 'any' && Math.hypot((x - w.zone.x) / w.zone.rx, (y - w.zone.y) / w.zone.ry) > 2) return;
+    const v = { up: -dy, down: dy, left: -dx, right: dx }[w.way], gain = v === undefined ? d : Math.max(d * .25, v); if (gain > 0) this.progress(Math.min(gain, 120), x, y);
   }
-  release(id) { this.touch.delete(id); const w = this.w; if (!w) return; if (w.kind === 'drag') { if (w.held && w.id === id) this.letGo(); return; } if (w.kind === 'trace') { if (w.down && w.id === id) { w.down = false; if (w.p < .93) { if (w.p > .12) this.idle = 2.5; this.ease(w, 0); } } return; } if (!this.touch.size) w.down = false; }
+  release(id) { this.touch.delete(id); const w = this.w; if (!w) return; if (w.kind === 'drag') { if (w.held && w.id === id) this.letGo(); return; } if (w.kind === 'trace') { if (w.down && w.id === id) { w.down = false; if (w.p >= w.enough) this.finish(w); else if (w.p > .12) this.idle = 2.5; } return; } if (!this.touch.size) w.down = false; }
   // ---- friends: a gesture, a face and a noise together
   react(a, kind, o = {}) { a.act({ hello: 'wave', happy: 'cheer', wow: 'wow', giggle: 'giggle', munch: 'eat', sleepy: 'yawn', purr: 'tummy', hot: 'fan' }[kind] || kind, o); if (!o.quiet) this.noise(a, kind, o.vol); }
   noise(a, kind, vol = 1) { Sound.sfx(a.id + '_' + kind, { vol, pan: clamp((a.x - 400) / 620, -1, 1), vary: .05, gap: .3 }); if (kind !== 'munch' && kind !== 'purr') a.voiceT = .5; }
@@ -132,7 +177,7 @@ class Scene {
     for (const m of [...this.tm]) { if (m.dead) { this.tm.splice(this.tm.indexOf(m), 1); continue; } if (m.rep) { m.t += dt; if (m.t >= m.sec) { m.t -= m.sec; m.fn(); } } else if ((m.t -= dt) <= 0) { this.tm.splice(this.tm.indexOf(m), 1); m.ok(); } }
     for (const o of [...this.items]) { if (o.fly) o.fly(); o.update(dt); }
     for (const p of this.fx) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; } this.fx = this.fx.filter(p => p.t < p.life);
-    { const w = this.w, q = w && w.kind === 'drag' && w.held; if (q) { w.k = Math.min(1, w.k + dt * 9); const e = w.k, tx = w.x + w.gx * (1 - e) + w.dx * e, ty = w.y + w.gy * (1 - e) + w.dy * e; q.x += (tx - q.x) * Math.min(1, dt * 34); q.y += (ty - q.y) * Math.min(1, dt * 34); if (w.over) w.over(q, this.inside(q), dt); } }
+    { const w = this.w, q = w && w.kind === 'drag' && w.held; if (q) { const f = Math.min(1, dt * 14); w.vx += ((w.x - w.px) / dt - w.vx) * f; w.vy += ((w.y - w.py) / dt - w.vy) * f; w.px = w.x; w.py = w.y; w.k = Math.min(1, w.k + dt * 9); const e = w.k, tx = w.x + w.gx * (1 - e) + w.dx * e, ty = w.y + w.gy * (1 - e) + w.dy * e; q.x += (tx - q.x) * Math.min(1, dt * 34); q.y += (ty - q.y) * Math.min(1, dt * 34); if (w.over) w.over(q, this.inside(q), dt); } }
     if (this.tick) this.tick(dt); this.help(dt);
   }
   // After a pause a hand shows the move, and then the narrator says it again.
@@ -141,7 +186,7 @@ class Scene {
     if (!Sound.speaking && !w.held) this.idle += dt; const show = this.idle > (this.asks ? 2 : 4) && !this.touch.size; h.a = clamp(h.a + (show ? dt * 3 : -dt * 6), 0, 1); h.p += dt; if (!show && h.a <= 0) h.p = 0;
     if (this.idle > 9.5 && this.line && !Sound.speaking) { this.idle = 0; this.asks++; Sound.say(this.line); }
     if (w.kind === 'tap') { const c = w.hint.mid ? w.hint.mid() : w.hint, k = (h.p % 1.25) / 1.25, push = k < .5 ? 1 - Ease.io(k * 2) : Ease.io(k * 2 - 1); h.x = c.x + 8 + push * 26; h.y = c.y + 10 + push * 40; h.s = 1 + push * .08; h.ring = k > .46 && k < .85 ? (k - .46) / .39 : 0; h.rx = c.x + 8; h.ry = c.y + 10; }
-    else if (w.kind === 'drag' || w.kind === 'trace') { const k = h.p / 2 % 1, e = Ease.io(clamp((k - .16) / .58, 0, 1)), q = w.hint, a = w.kind === 'drag' ? q.mid() : (([x, y]) => ({ x, y }))(w.path(0)), t = w.kind === 'drag' ? w.to(q) : (([x, y]) => ({ x, y }))(w.path(1)); h.x = a.x + (t.x - a.x) * e + 8; h.y = a.y + (t.y - a.y) * e + 10; h.s = k < .1 ? 1.1 - k : k > .8 ? 1 + (k - .8) * .5 : 1; h.ring = k > .04 && k < .16 ? (k - .04) / .12 : 0; h.rx = a.x + 8; h.ry = a.y + 10; h.f = Math.min(1, k * 14, (1 - k) * 9); }
+    else if (w.kind === 'drag' || w.kind === 'trace') { const k = h.p / 2 % 1, e = Ease.io(clamp((k - .16) / .58, 0, 1)), q = w.hint, a = w.kind === 'drag' ? q.mid() : (([x, y]) => ({ x, y }))(w.path(w.loose ? 0 : w.p)), t = w.kind === 'drag' ? w.to(q) : (([x, y]) => ({ x, y }))(w.path(1)); h.x = a.x + (t.x - a.x) * e + 8; h.y = a.y + (t.y - a.y) * e + 10; h.s = k < .1 ? 1.1 - k : k > .8 ? 1 + (k - .8) * .5 : 1; h.ring = k > .04 && k < .16 ? (k - .04) / .12 : 0; h.rx = a.x + 8; h.ry = a.y + 10; h.f = Math.min(1, k * 14, (1 - k) * 9); }
     else { const z = w.zone, k = h.p / 1.7 % 1, e = Ease.io(k), fade = Math.min(1, Math.min(k, 1 - k) * 7); h.ring = 0; h.s = 1; h.f = 1; if (w.way === 'circle') { h.x = z.x + Math.cos(h.p * 3.4) * z.rx * .7; h.y = z.y + Math.sin(h.p * 3.4) * z.ry * .7; } else if (w.way === 'any') { h.x = z.x + Math.sin(h.p * 5.2) * z.rx * .6; h.y = z.y + Math.sin(h.p * 2.6) * z.ry * .2; } else { const v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[w.way]; h.x = z.x + v[0] * z.rx * (e * 1.6 - .8); h.y = z.y + v[1] * z.ry * (e * 1.6 - .8); h.f = fade; } }
   }
   draw(g) {
@@ -179,18 +224,18 @@ const starPic = {}; function star(g, x, y, k = 1, asleep = false) {
 // a dashed ring with a brown edge, so that it shows on pale dough as well as on dark pans
 const dashes = (g, shape, c, w, dash, off) => { g.lineCap = 'round'; g.setLineDash(dash); g.lineDashOffset = off; g.strokeStyle = 'rgba(96,52,20,.42)'; g.lineWidth = w + 5; shape(); g.stroke(); g.strokeStyle = c; g.lineWidth = w; shape(); g.stroke(); g.setLineDash([]); };
 const CIRCLE = 200, o_look = S => !S.w.hands;
-function starSpot(g, t, r, k = 1) { const u = r * (1 + Math.sin(t * 5) * .05); g.save(); g.globalAlpha *= .92 * k; g.fillStyle = 'rgba(255,250,214,.55)'; g.beginPath(); g.arc(0, 0, u, 0, TAU); g.fill(); dashes(g, () => { g.beginPath(); g.arc(0, 0, u, 0, TAU); }, '#fff', 6, [15, 15], -t * 22); star(g, 0, 0, r / 78 * (1 + Math.sin(t * 5 + .6) * .09)); g.restore(); }
+function starSpot(g, t, r, k = 1) { const u = r * (1 + Math.sin(t * 5) * .05); g.save(); g.globalAlpha *= .92 * k; g.fillStyle = 'rgba(255,250,214,.55)'; g.beginPath(); g.arc(0, 0, u, 0, TAU); g.fill(); dashes(g, () => { g.beginPath(); g.arc(0, 0, u, 0, TAU); }, '#fff', 6, [15, 15], -t * 22); star(g, 0, 0, r / 74 * (1 + Math.sin(t * 5 + .6) * .09)); g.restore(); }
 function markTick(m, dt) { const S = m.scene, w = S.w, on = w && w.mark && !w.quiet && (w.kind === 'drag' || w.kind === 'trace') || w && w.kind === 'stroke' && w.way === 'circle'; if (on) m.w = w; m.k = clamp(m.k + (on ? dt : -dt) * 4, 0, 1); m.t = (m.t || 0) + dt; const near = on && w.held && S.inside(w.held); m.near += ((near ? 1 : 0) - m.near) * Math.min(1, dt * 12); }
 function markDraw(g, m) {
   const w = m.w; if (!w || m.k < .02) return; const t = m.t; g.save(); g.globalAlpha *= m.k;
   if (w.kind === 'drag') {
-    const q = w.held || w.hint, c = w.to(q), n = m.near; if (w.ghost) w.ghost(g, q, m); g.translate(c.x, c.y); g.fillStyle = `rgba(255,250,214,${.2 + .3 * n})`; g.beginPath(); g.ellipse(0, 0, c.rx * .9, c.ry * .9, 0, 0, TAU); g.fill(); dashes(g, () => { g.beginPath(); g.ellipse(0, 0, c.rx * .9, c.ry * .9, 0, 0, TAU); }, n > .5 ? '#ffe27a' : '#fff', 6 + n * 4, [19, 19], -t * 26); star(g, 0, Math.sin(t * 4) * 5, (.84 + .36 * n) * (1 + Math.sin(t * 5) * .07));
+    const q = w.held || w.hint, c = w.to(q), n = m.near, big = 1 + .1 * Math.min(4, w.miss), erx = Math.max(c.rx * .9 + EASY.ring, 98) * big, ery = Math.max(c.ry * .9 + EASY.ring, 88) * big; if (w.ghost) w.ghost(g, q, m); g.translate(c.x, c.y); g.fillStyle = `rgba(255,250,214,${.2 + .3 * n})`; g.beginPath(); g.ellipse(0, 0, erx, ery, 0, 0, TAU); g.fill(); dashes(g, () => { g.beginPath(); g.ellipse(0, 0, erx, ery, 0, 0, TAU); }, n > .5 ? '#ffe27a' : '#fff', 6 + n * 4, [19, 19], -t * 26); star(g, 0, Math.sin(t * 4) * 5, (1.06 + .34 * n) * (1 + Math.sin(t * 5) * .07));
   } else if (w.kind === 'trace') {
-    const a = w.path(0), b = w.path(1), n = Math.max(3, Math.round(w.len / 25)); g.strokeStyle = 'rgba(96,52,20,.5)'; g.lineCap = 'round'; g.lineWidth = 13; g.setLineDash([1, w.len / n]); const line = () => { g.beginPath(); g.moveTo(...w.path(Math.min(.98, w.p))); for (let i = 1; i <= 12; i++) g.lineTo(...w.path(Math.max(w.p, i / 12))); g.stroke(); }; line(); g.strokeStyle = '#fff'; g.lineWidth = 8.5; line(); g.setLineDash([]);
-    if (w.p < .06) { const u = 24 + Math.sin(t * 5) * 4; g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(a[0], a[1], u + 12, 0, TAU); g.fill(); g.fillStyle = '#ff9d2e'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.arc(a[0], a[1], u, 0, TAU); g.fill(); g.stroke(); } g.save(); g.translate(...b); star(g, 0, 0, .8 * (1 + Math.sin(t * 6) * .1)); g.restore();
+    const a = w.path(w.loose ? 0 : w.p), b = w.path(1), n = Math.max(3, Math.round(w.len / 25)); g.lineCap = 'round'; for (const [size, tone] of [[88, 'rgba(255,250,214,.2)'], [64, 'rgba(255,250,214,.2)']]) { g.strokeStyle = tone; g.lineWidth = size; g.beginPath(); g.moveTo(...a); for (let i = 1; i <= 12; i++) g.lineTo(...w.path(Math.max(w.p, i / 12))); g.stroke(); } g.strokeStyle = 'rgba(96,52,20,.5)'; g.lineWidth = 13; g.setLineDash([1, w.len / n]); const line = () => { g.beginPath(); g.moveTo(...w.path(Math.min(.98, w.p))); for (let i = 1; i <= 12; i++) g.lineTo(...w.path(Math.max(w.p, i / 12))); g.stroke(); }; line(); g.strokeStyle = '#fff'; g.lineWidth = 8.5; line(); g.setLineDash([]);
+    if (!w.down && !w.ends) { const u = 30 + Math.sin(t * 5) * 4; g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(a[0], a[1], u + 12, 0, TAU); g.fill(); g.fillStyle = '#ff9d2e'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.arc(a[0], a[1], u, 0, TAU); g.fill(); g.stroke(); } g.save(); g.translate(...b); star(g, 0, 0, 1.04 * (1 + Math.sin(t * 6) * .1)); g.restore();
   } else {
     // stirring: a dotted ring, with the star running just ahead of the finger
-    const z = w.zone, k = .66, a = (w.down && w.ang != null ? w.ang : t * 1.5 % TAU) + ((w.turn || 1) < 0 ? -1 : 1) * (w.down ? .9 : 0); g.strokeStyle = 'rgba(96,52,20,.4)'; g.lineCap = 'round'; g.lineWidth = 12; g.setLineDash([1, 24]); const ring = () => { g.beginPath(); g.ellipse(z.x, z.y, z.rx * k, z.ry * k, 0, 0, TAU); g.stroke(); }; ring(); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 8; ring(); g.setLineDash([]); star(g, z.x + Math.cos(a) * z.rx * k, z.y + Math.sin(a) * z.ry * k, .74 * (1 + Math.sin(t * 6) * .08));
+    const z = w.zone, k = .66, a = (w.down && w.ang != null ? w.ang : t * 1.5 % TAU) + ((w.turn || 1) < 0 ? -1 : 1) * (w.down ? .9 : 0); g.strokeStyle = 'rgba(96,52,20,.4)'; g.lineCap = 'round'; g.lineWidth = 12; g.setLineDash([1, 24]); const ring = () => { g.beginPath(); g.ellipse(z.x, z.y, z.rx * k, z.ry * k, 0, 0, TAU); g.stroke(); }; ring(); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 8; ring(); g.setLineDash([]); star(g, z.x + Math.cos(a) * z.rx * k, z.y + Math.sin(a) * z.ry * k, .96 * (1 + Math.sin(t * 6) * .08));
   }
   g.restore();
 }

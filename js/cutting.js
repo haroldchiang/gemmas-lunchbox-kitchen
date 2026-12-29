@@ -1,4 +1,5 @@
 // Cutting. The finger follows a line over the food to the star, and the blade goes along with it.
+// The lane beside the line is wide. When the finger lifts or slips off, the blade waits where it is, and the cut goes on from there. A finger that starts at the star turns the line round.
 // A step with the gesture "cut" has one line for each cut, [x0, y0, x1, y1], from the first to the last point of the food, measured from the middle of the board. It has one picture more than it has lines.
 // Flat food is cut live: { pic, split: { lines, n, gap, wall } } draws the picture cut along its first n lines, with the pieces moved apart. { pic, clip } draws only the part of a picture that lies inside a shape.
 const Cutting = (() => {
@@ -52,15 +53,15 @@ const Cutting = (() => {
   async function along(S, lines, on) {
     const { food, H } = on, pic = H.tool.pic, T = TOOLS[pic] || TOOLS.knife_line, q = { a: 0, t: 0, line: lines[0] }, was = food.over; food.over = (g, p) => { if (was) was(g, p); slit(g, q); };
     for (let k = 0; k < lines.length; k++) {
-      const W = way(lines[k]), from = food.at; let heard = 0; H.tool.turn = lean(H, W, T); H.to(...W.path(0)); Object.assign(q, { line: lines[k], t: 0, a: T.slit ? 1 : 0 });
+      let W = way(lines[k]), heard = 0; const from = food.at; H.tool.turn = lean(H, W, T); H.to(...W.path(0)); Object.assign(q, { line: lines[k], t: 0, a: T.slit ? 1 : 0 });
       const hear = p => { if (heard < T.at.length && p >= T.at[heard]) { heard++; Sound.sfx(on.sound, { rate: 1 + k * .03 + heard * .02, gap: 0 }); } };
       await S.trace({
-        path: W.path, width: 64, start: Math.min(105, W.all * .6), touch: () => on.touch && on.touch(),
+        path: p => W.path(p), touch: () => on.touch && on.touch(), flip: () => { const [x0, y0, x1, y1] = q.line; q.line = [x1, y1, x0, y0]; W = { ...way(q.line), turn: W.turn }; H.to(...W.path(0)); },
         on: p => {
           H.to(...W.path(p)); q.t = W.t(p); if (p < 1) hear(p); if (pic === 'scissors_open') H.tool.pic = p < .98 && Math.sin(p * 15.7) > 0 ? 'scissors_open' : 'scissors_shut';
           if (on.grow) { food.at = from + p * .9; H.tool.s = T.s * (1 - (k + p) / lines.length * .3); if (Math.random() < .5) { const [x, y] = W.path(p); S.puff(null, x + rand(-34, 34), y + rand(0, 16), { dot: on.crumb, vx: rand(-20, 20), vy: rand(10, 70), g: 620, s: rand(.8, 1.3), long: 3.2, r: rand(-.8, .8), life: .42, z: 29 }); } }
         },
-        slip: () => { H.tool.wobble(.7); heard = 0; Sound.sfx('miss', { vol: .5 }); on.slip && on.slip(); },
+        slip: () => { H.tool.wobble(.7); Sound.sfx('miss', { vol: .5 }); on.slip && on.slip(); },
       });
       // cut through: a few crumbs or drops, and the pieces come apart
       hear(1); const [x0, y0, x1, y1] = lines[k]; if (!on.grow) for (let i = 0; i < 9; i++) { const t = Math.random(); S.puff(null, 400 + x0 + (x1 - x0) * t, 596 + y0 + (y1 - y0) * t, { dot: on.crumb || 'rgba(255,250,235,.9)', vx: rand(-80, 80), vy: rand(-130, -30), g: 560, s: rand(.5, 1), life: .42, z: 31 }); }

@@ -139,21 +139,23 @@ SCENES.boxes = { bg: 'bg_kitchen', music: 'plum', voice: ['bx_hello', 'bx_shape'
       const end = v => { S.press = old[0]; S.move = old[1]; S.release = old[2]; S.w = null; for (const c of look.charms) delete c.big; done(v); };
       const fresh = c => { while (look.charms.length >= 14) look.charms.shift(); look.charms.push(c); };
       const stuck = c => { c.big = 1.25; S.to(c, { big: 1 }, .28, Ease.back); Sound.sfx('sticker'); lid.squish(1.4); S.stars(lid.x + c.x * lid.s, lid.y + c.y * lid.s, 7); next.glowTo = .6; if (first) { first = false; S.wait(.6).then(() => { if (live === 'charms') S.ask('bx_move'); }); } else if (look.charms.length % 3 === 0) S.react(pick([rumi, pal]), pick(['happy', 'giggle', 'wow']), { vol: .55 }); wait(); };
+      // a sticker that is let go just beside the lid is pulled on to it
+      const pull = (x, y, tray) => { if (!tray && !B.on(look, x, y)) for (let t = .96; t > .5; t -= .04) if (B.on(look, x * t, y * t)) return Math.hypot(x, y) * (1 - t) < 130 ? [x * t, y * t] : [x, y]; return [x, y]; };
       const flyer = (k, x, y) => S.add(new Prop(null, x, y, { z: 60, w: 1, h: 1, s: lid.s * .8, paint(g) { B.charm(g, k, 0, 0, 1); } }));
       S.press = (id, x, y) => {
-        if (drag) return; S.idle = 0; const near = q => q.far(x, y) < 1; if (near(next) && next.far(x, y) < .9) { Sound.sfx('choose'); next.squish(3); return end(1); } if (near(prev) && prev.far(x, y) < .9) { Sound.sfx('pop'); return end(-1); }
-        const [lx, ly] = toLid(x, y), hit = [...look.charms].reverse().find(c => Math.hypot(c.x - lx, c.y - ly) < 64);
+        if (drag) return; S.idle = 0; const near = q => q.far(x, y) < 1.02; if (near(next)) { Sound.sfx('choose'); next.squish(3); return end(1); } if (near(prev)) { Sound.sfx('pop'); return end(-1); }
+        const [lx, ly] = toLid(x, y), hit = [...look.charms].reverse().find(c => Math.hypot(c.x - lx, c.y - ly) < 84);
         if (hit && !inTray(y)) { look.charms.splice(look.charms.indexOf(hit), 1); look.charms.push(hit); const p = flyer(hit.k, lid.x + hit.x * lid.s, lid.y + hit.y * lid.s); p.r = hit.r; S.to(p, { s: lid.s * .92 }, .12); drag = { id, c: hit, p, dx: p.x - x, dy: p.y - y, x0: x, y0: y, far: 0 }; Sound.sfx('pop', { vol: .6 }); return; }
-        let best = null, d = 1; for (const q of cells) { const f = Math.max(Math.abs(x - q.x) / (geo.w / 2), Math.abs(y - q.y) / (geo.h / 2)); if (f < d) { d = f; best = q; } }
+        let best = null, d = 1.3; for (const q of cells) { const f = Math.max(Math.abs(x - q.x) / (geo.w / 2), Math.abs(y - q.y) / (geo.h / 2)); if (f < d) { d = f; best = q; } }
         if (best) { best.squish(2); const p = flyer(best.v, best.x, best.y); drag = { id, k: best.v, p, home: best, dx: 0, dy: -18, x0: x, y0: y, far: 0 }; Sound.sfx('pop', { vol: .6 }); return; }
         old[0].call(S, -id - 9, x, y); S.touch.delete(-id - 9);
       };
-      S.move = (id, x, y) => { if (!drag || drag.id !== id) return; drag.far = Math.max(drag.far, Math.hypot(x - drag.x0, y - drag.y0)); if (drag.home && drag.far < 14) return; drag.p.x = x + drag.dx; drag.p.y = y + drag.dy; S.idle = 0; };
+      S.move = (id, x, y) => { if (!drag || drag.id !== id) return; drag.far = Math.max(drag.far, Math.hypot(x - drag.x0, y - drag.y0)); if (drag.home && drag.far < 20) return; drag.p.x = x + drag.dx; drag.p.y = y + drag.dy; S.idle = 0; };
       S.release = async id => {
-        if (!drag || drag.id !== id) return; const { c, k, p, home, far } = drag, [lx, ly] = toLid(p.x, p.y), r = rand(-.16, .16);
-        if (c) { drag = null; S.drop(p); if (B.on(look, lx, ly)) { c.x = lx; c.y = ly; if (far > 14) stuck(c); else { c.r = r; stuck(c); } } else if (inTray(p.y)) { look.charms.splice(look.charms.indexOf(c), 1); Sound.sfx('whoosh'); } return; }
-        drag = null; if (far >= 14 && B.on(look, lx, ly)) { S.drop(p); const n = { k, x: lx, y: ly, r }; fresh(n); return stuck(n); }
-        if (far < 14) { // a tap: it hops to the emptiest place
+        if (!drag || drag.id !== id) return; const { c, k, p, home, far } = drag, [lx, ly] = pull(...toLid(p.x, p.y), inTray(p.y)), r = rand(-.16, .16);
+        if (c) { drag = null; S.drop(p); if (B.on(look, lx, ly)) { c.x = lx; c.y = ly; if (far > 20) stuck(c); else { c.r = r; stuck(c); } } else if (inTray(p.y)) { look.charms.splice(look.charms.indexOf(c), 1); Sound.sfx('whoosh'); } return; }
+        drag = null; if (far >= 20 && B.on(look, lx, ly)) { S.drop(p); const n = { k, x: lx, y: ly, r }; fresh(n); return stuck(n); }
+        if (far < 20) { // a tap: it hops to the emptiest place
           let best = null, m = -1; for (let i = 0; i < 90; i++) { const x = rand(-230, 230), y = rand(-150, 150); if (![[0, 0], [54, 0], [-54, 0], [0, 54], [0, -54]].every(([a, b]) => B.on(look, x + a, y + b, 'panel')) || Math.abs(x - B.bandX(look)) < 78) continue; const e = Math.min(260, ...look.charms.map(q => Math.hypot(q.x - x, q.y - y))) - Math.hypot(x, y) * .12; if (e > m) { m = e; best = [x, y]; } }
           const n = { k, x: best ? best[0] : 0, y: best ? best[1] : 0, r }; Sound.sfx('whoosh', { vol: .6 }); await S.arc(p, lid.x + n.x * lid.s, lid.y + n.y * lid.s, .42, 90, { r, s: lid.s * .8 }); S.drop(p); if (live !== 'charms') return; fresh(n); return stuck(n);
         }
@@ -194,9 +196,9 @@ SCENES.boxes = { bg: 'bg_kitchen', music: 'plum', voice: ['bx_hello', 'bx_shape'
     S.ask(line); const mark = () => { [star.x, star.y] = world(goal); star.s = 1.5 + Math.sin(S.t * 5) * .2; const h = held ? tip : { x: tip.x * .9, y: tip.y * .9 }; [grip.x, grip.y] = world(h); grip.a = held ? 0 : 1; }; S.tick = mark;
     const [ax, ay] = world(tip), [zx, zy] = world(goal); S.w = { kind: 'stroke', way: ways[i], zone: { x: (ax + zx) / 2, y: (ay + zy) / 2, rx: Math.abs(ax - zx) / 1.6 || 40, ry: Math.abs(ay - zy) / 1.6 || 40 }, need: 1e9, got: 0, snd: 0, gap: 1e9, ok() {} };
     const local = (x, y) => [(x - cloth.x) / cloth.s, (y - cloth.y) / cloth.s];
-    S.press = (id, x, y) => { S.idle = 0; if (held) return; const [lx, ly] = local(x, y); const along = lx * N[i][0] + ly * N[i][1]; if (Math.hypot(lx - tip.x, ly - tip.y) < 200 && along > BASE[i] - 20) { held = { id, dx: tip.x - lx, dy: tip.y - ly }; Sound.sfx('pop', { vol: .6 }); } else S.puff(null, x, y, { ring: true, life: .42, s: .5, s1: 1.5, z: 90 }); };
+    S.press = (id, x, y) => { S.idle = 0; if (held) return; const [lx, ly] = local(x, y); const along = lx * N[i][0] + ly * N[i][1]; if (Math.hypot(lx - tip.x, ly - tip.y) < 280 && along > BASE[i] - 60) { held = { id, dx: tip.x - lx, dy: tip.y - ly }; Sound.sfx('pop', { vol: .6 }); } else S.puff(null, x, y, { ring: true, life: .42, s: .5, s1: 1.5, z: 90 }); };
     S.move = (id, x, y) => { if (!held || held.id !== id) return; S.idle = 0; const [lx, ly] = local(x, y), k = clamp(1 - Math.hypot(tip.x - goal.x, tip.y - goal.y) / 300, 0, 1); held.k = Math.max(held.k || 0, k); tip.x = clamp(lx + held.dx * (1 - held.k), -D, D); tip.y = clamp(ly + held.dy * (1 - held.k), -D, D); };
-    S.release = async id => { if (!held || held.id !== id) return; held = null; if (Math.hypot(tip.x - goal.x, tip.y - goal.y) < 92) { [S.press, S.move, S.release] = old; S.w = null; S.tick = null; star.s = 0; grip.a = 0; await S.to(tip, goal, .15); done[i] = 1; act = -1; Sound.sfx('spread'); S.stars(star.x, star.y, 12); cloth.squish(1.2); S.react(i % 2 ? pal : rumi, 'happy', { vol: .5 }); ok(); } else { Sound.sfx('whoosh', { vol: .4 }); await S.to(tip, start, .35, Ease.back); } };
+    S.release = async id => { if (!held || held.id !== id) return; held = null; if (Math.hypot(tip.x - goal.x, tip.y - goal.y) < 150) { [S.press, S.move, S.release] = old; S.w = null; S.tick = null; star.s = 0; grip.a = 0; await S.to(tip, goal, .15); done[i] = 1; act = -1; Sound.sfx('spread'); S.stars(star.x, star.y, 12); cloth.squish(1.2); S.react(i % 2 ? pal : rumi, 'happy', { vol: .5 }); ok(); } else { Sound.sfx('whoosh', { vol: .4 }); await S.to(tip, start, .35, Ease.back); } };
   });
   await S.wait(.3); await fold(0, 'bx_fold1'); await fold(1, 'bx_fold2'); await fold(2, 'bx_fold3'); await fold(3, 'bx_fold4');
   await B.pic('wrap_' + look.cloth); const pack = S.prop(null, 400, cloth.y, { z: 36, w: 560, h: 360, s: cloth.s * .3, paint(g) { B.wrapped(g, look); } }); Sound.sfx('snap'); S.to(cloth, { a: 0 }, .25).then(() => S.drop(cloth, star, grip)); S.stars(400, cloth.y, 22); await S.to(pack, { s: Math.min(1, (View.vw - 60) / 620) }, .55, Ease.back); Sound.sfx('fanfare'); S.rewrap = null;

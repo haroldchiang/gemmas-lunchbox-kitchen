@@ -1,5 +1,6 @@
 // Steps where time matters. The child starts the clock, watches the food, and taps again when the star shines.
-// Too soon, and the food isn't ready. Too late, and it is spoilt. Either way the same step starts again straight away.
+// Too soon, and the food isn't ready. Too late, and it is spoilt. Either way the same step starts again straight away, with more time than before.
+// After the third miss Rumi, the grown-up, helps and finishes the step.
 
 // ---- grey smoke, for food that has been in the heat too long
 ART.fx_smoke = (() => {
@@ -12,12 +13,14 @@ const smoke = (S, x, y, w = 60, s = 1) => S.puff('fx_smoke', x + rand(-w, w), y 
 const cloud = (S, x, y, rx = 150, ry = 70) => { for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; S.puff('fx_steam', x + Math.cos(a) * rx * rand(.2, .9), y + Math.sin(a) * ry * rand(.2, .9), { vx: Math.cos(a) * 60, vy: Math.sin(a) * 40 - 20, life: rand(.55, .85), s: rand(.8, 1.2), s1: rand(1.5, 2), a: 1, fade: .5, z: 50 }); } };
 
 // ---- the ring round the clock. Orange runs up to the star at the top. Green means now, and red means too late.
-const RING = { r: 176, w: 27, from: -Math.PI / 2 - 3.7, good: 1.86, late: .72 };
-const ringAt = R => R.t <= R.ready ? RING.from + 3.7 * R.t / R.ready : -Math.PI / 2 + (R.good === Infinity ? 0 : Math.min(RING.good + RING.late, RING.good * (R.t - R.ready) / R.good));
+const RING = { r: 176, w: 31, run: 3.1, from: -Math.PI / 2 - 3.1, good: 2.42, late: .76 };
+// For the first, second and third try: how many seconds the right moment lasts, and how long before the star a tap already counts.
+const MOMENT = [6, 8, 10], EARLY = [.9, 1.1, 1.3], TRIES = 3;
+const ringAt = R => R.t <= R.ready ? RING.from + RING.run * R.t / R.ready : -Math.PI / 2 + (R.good === Infinity ? 0 : Math.min(RING.good + RING.late, RING.good * (R.t - R.ready) / R.good));
 function ringPaint(g, p) {
   const R = p.ring; if (!R || !R.a) return; const top = -Math.PI / 2, r = RING.r, bow = (a, b, c, w = RING.w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, a, b); g.stroke(); }, red = R.good !== Infinity, now = ringAt(R), on = R.rang && !R.end, t = p.t;
   g.save(); g.globalAlpha *= R.a; g.lineCap = 'round'; bow(0, TAU, 'rgba(70,36,14,.28)', RING.w + 17); bow(0, TAU, '#7d4a26', RING.w + 9); bow(0, TAU, '#fff4da');
-  g.lineCap = 'butt'; if (red) bow(top + RING.good, top + RING.good + RING.late, on && R.t > R.ready + R.good * .7 && Math.sin(t * 22) > 0 ? '#ff8d6a' : '#e4694b'); bow(top - .1, top + (red ? RING.good : .32), on ? '#6fd04a' : '#a9dc8c');
+  g.lineCap = 'butt'; if (red) bow(top + RING.good, top + RING.good + RING.late, on && R.t > R.ready + R.good * .7 && Math.sin(t * 22) > 0 ? '#ff8d6a' : '#e4694b'); bow(top - Math.max(.1, RING.run * (R.early || 0) / R.ready), top + (red ? RING.good : .5), on ? '#6fd04a' : '#a9dc8c');
   g.lineCap = 'round'; if (R.t > .02) bow(RING.from + .06, Math.max(RING.from + .08, Math.min(now, top + .02)), '#ffab2e'); if (R.rang && red) { g.lineCap = 'butt'; bow(top, now, R.end === 'late' ? '#b7341f' : '#39a52b'); }
   // the star, asleep until it is time
   const k = R.rang && R.end !== 'late' ? 1.62 + Math.sin(t * 9) * .16 : 1.02; g.save(); g.translate(0, -r); if (R.rang && R.end !== 'late') { const u = 104 + Math.sin(t * 9) * 12; g.globalAlpha *= .95; g.drawImage(glow, -u, -u, 2 * u, 2 * u); g.globalAlpha = R.a; } g.rotate(R.rang ? Math.sin(t * 7) * .16 : 0); g.fillStyle = '#7d4a26'; g.beginPath(); g.arc(0, 0, 33, 0, TAU); g.fill(); g.fillStyle = R.rang ? '#fff2b0' : '#fff9e8'; g.beginPath(); g.arc(0, 0, 28, 0, TAU); g.fill(); star(g, 0, 0, .62 * k, !R.rang || R.end === 'late'); g.restore();
@@ -31,27 +34,38 @@ const paused = () => !el('ask').hidden || !el('parents').hidden;
 async function timed(S, o) {
   const { clock } = o, told = Game.told = Game.told || {}, hours = clock.min; let miss = 0; clock.over = (g, p) => { clockHands(g, p); ringPaint(g, p); };
   for (;;) {
-    // each miss makes the next try a little easier, so nobody gets stuck
-    const easy = miss >= 3, teach = !miss && (o.during || (!told.star && 'star_first')), ready = Math.max(o.ready || rand(4.6, 5.6), teach ? (VOICE_TIME[teach] || 3) + 1.5 : 0), R = clock.ring = { t: 0, ready, good: o.late && !easy ? (miss > 1 ? 7 : 3.7) : Infinity, a: o.auto && miss ? 1 : 0, miss, rang: false, end: '' };
-    S.to(R, { a: 1 }, .3); if (!o.auto) { S.ask(miss ? miss % 2 ? 'try_again' : 'try_again_2' : o.say); await S.tapOn(clock); } else S.line = o.say;
-    clock.squish(1.6); clock.pad = 22; o.start(miss); if (teach) { told.star = true; S.say(teach); } if (!o.auto) S.line = 'star_first';
-    const got = await watch(S, o, R, easy); R.end = got; clock.glowTo = 0; clock.pad = 0; S.line = null;
-    if (got === 'good') { o.stop(got); Sound.sfx('choose'); clock.squish(3); S.stars(clock.x, clock.y - 90, 14); if (!o.quiet) await S.say('just_right'); S.to(R, { a: 0 }, .3); return miss; }
-    miss++; o.stop(got); Sound.sfx('miss'); clock.wobble(1.3); await o.fail(got, miss); S.to(clock, { min: hours }, .45); if (!o.auto) await S.to(R, { t: 0 }, .35); R.rang = false; R.end = '';
+    const help = miss >= TRIES, teach = !miss && (o.during || (!told.star && 'star_first')), ready = Math.max(o.ready || rand(4.6, 5.6), teach ? (VOICE_TIME[teach] || 3) + 1.5 : 0), R = clock.ring = { t: 0, ready, good: o.late ? MOMENT[Math.min(miss, TRIES - 1)] : Infinity, early: EARLY[Math.min(miss, TRIES - 1)], a: o.auto && miss ? 1 : 0, miss, help, rang: false, end: '' };
+    S.to(R, { a: 1 }, .3); const paw = help && await rumiHelps(S, o, R); if (help) await paw.tap(); else if (!o.auto) { S.ask(miss ? miss % 2 ? 'try_again' : 'try_again_2' : o.say); await S.tapOn(clock); } else S.line = o.say;
+    clock.squish(1.6); clock.pad = 40; o.start(miss, help); if (teach) { told.star = true; S.say(teach); } if (!o.auto && !help) S.line = 'star_first';
+    const got = await watch(S, o, R, paw); R.end = got; clock.glowTo = 0; clock.pad = 0; S.line = null;
+    if (got === 'good') { o.stop(got); Sound.sfx('choose'); clock.squish(3); S.stars(clock.x, clock.y - 90, 14); if (help) { await S.say('help_done'); paw.leave(); } else if (!o.quiet) await S.say('just_right'); S.to(R, { a: 0 }, .3); return miss; }
+    miss++; o.stop(got); Sound.sfx('miss'); clock.wobble(1.3); await o.fail(got, miss); S.to(clock, { min: hours }, .45); if (!o.auto || miss >= TRIES) await S.to(R, { t: 0 }, .35); R.rang = false; R.end = '';
   }
 }
-function watch(S, o, R, easy) {
+function watch(S, o, R, paw) {
   const { clock } = o, from = clock.min; let tock = 0, beat = 0; return new Promise(ok => {
     const end = got => { if (R.over) return; R.over = true; clock.tick = null; if (S.w && S.w.timed === R) S.w = null; ok(got); };
-    const open = () => { if (R.over) return; const list = [clock, ...(o.targets || [])], w = S.tapOn(o.only || list, { hint: o.hint || clock, quiet: !R.rang || (R.good !== Infinity && !R.miss) }); S.w.timed = R; w.then(() => { if (R.t >= R.ready - .3) return end('good'); if (easy) { clock.wobble(.7); return open(); } end('soon'); }); };
+    // before the green part only a tap on the clock itself is too soon, so a stray touch does no harm. In the green part a tap near it counts, and so does a tap on the food.
+    const accept = (q, d) => R.t >= R.ready - R.early || d <= 1 && (o.only || q === clock);
+    const open = () => { if (R.over) return; const list = [clock, ...(o.targets || [])], w = S.tapOn(o.only || list, { hint: o.hint || clock, accept, quiet: !R.rang || (R.good !== Infinity && !R.miss) }); S.w.timed = R; w.then(() => end(R.t >= R.ready - R.early ? 'good' : 'soon')); };
     clock.tick = dt => {
       if (paused()) return; R.t += dt; tock += dt; const p = R.t / R.ready, late = R.good === Infinity ? 0 : (R.t - R.ready) / R.good; clock.min = from + (o.minutes || 20) * Math.min(1.3, p);
       if (tock > (late > .6 ? .2 : .5)) { tock = 0; Sound.sfx('tick', { vary: 0, vol: late > .6 ? 1 : .8 }); }
-      if (!R.rang) { o.show(Math.min(1, p)); if (p < 1) return; R.rang = true; Sound.sfx('ding', { vary: 0 }); clock.wobble(.9); clock.glowTo = 1; S.stars(clock.x, clock.y - 100, 9); if (o.rang) o.rang(); if (S.w && S.w.timed === R && (R.miss || R.good === Infinity)) { S.w.quiet = false; S.idle = R.miss ? 4.2 : 0; S.asks = 0; if (!o.auto) S.line = 'star_now'; if (R.miss && !o.auto) S.say('star_now'); } return; }
+      if (!R.rang) { o.show(Math.min(1, p)); if (p < 1) return; R.rang = true; Sound.sfx('ding', { vary: 0 }); clock.wobble(.9); clock.glowTo = 1; S.stars(clock.x, clock.y - 100, 9); if (o.rang) o.rang(R.help); if (paw) { S.say('help_now'); S.wait(1.1).then(() => paw.tap()).then(() => end('good')); return; } if (S.w && S.w.timed === R && (R.miss || R.good === Infinity)) { S.w.quiet = false; S.idle = R.miss ? 4.2 : 0; S.asks = 0; if (!o.auto) S.line = 'star_now'; if (R.miss && !o.auto) S.say('star_now'); } return; }
       beat += dt; if (beat > .85) { beat = 0; clock.wobble(.55); Sound.sfx('ding', { vary: 0, vol: .45, rate: 1.26 }); }
-      if (late > .62 && o.warn) o.warn(Math.min(1, (late - .62) / .38), dt); if (late >= 1) end('late');
-    }; S.wait(.9).then(open);
+      if (paw) return; if (late > .62 && o.warn) o.warn(Math.min(1, (late - .62) / .38), dt); if (late >= 1) end('late');
+    }; if (!paw) S.wait(1.5).then(open);
   });
+}
+
+// ---- Rumi walks over behind the worktop and works the clock with one paw, while the child watches how it is done
+async function rumiHelps(S, o, R) {
+  const { clock } = o, rumi = S.items.find(a => a instanceof Actor && a.id === 'rumi' && !a.gone), home = rumi.x, x = clock.x - 172, line = o.auto ? 'help_lid' : 'help_clock'; S.line = null; Sound.ready(['help_now', 'help_done']); rumi.act('nod'); S.noise(rumi, 'happy', .7); const said = S.say(line); R.ready = Math.max(R.ready, (VOICE_TIME[line] || 4) + .6);
+  await S.to(rumi, { x }, .8, Ease.io); const arm = longArm(S, 'rumi', x + 56, 300, 2.62, .48, clock.z + 2), rest = { x: clock.x - 58, y: clock.y - 96 }; rumi.noPaws = true; await S.to(arm, rest, .5, Ease.out); if (o.auto) await said;
+  return {
+    async tap() { await S.to(arm, { x: clock.x + 6, y: clock.y + 14 }, .24, Ease.out); clock.squish(3); Sound.sfx('click'); S.to(arm, rest, .4, Ease.io); },
+    async leave() { S.noise(rumi, 'happy', .7); await S.to(arm, { x: x + 56, y: 300 }, .4, Ease.in); S.drop(arm); rumi.noPaws = false; rumi.act('nod'); await S.to(rumi, { x: home }, .7, Ease.io); S.place && S.place(); },
+  };
 }
 
 // ---- how food looks when it has had too long. The finished picture is painted over: black for burnt, pale for soggy.

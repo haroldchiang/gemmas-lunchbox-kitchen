@@ -18,6 +18,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid 
 .round, .small { position: absolute; padding: 11px; border-radius: 50%; background: rgba(255, 250, 238, .94); box-shadow: 0 4px 0 rgba(150, 100, 50, .55), 0 8px 14px rgba(60, 30, 10, .25); }
 .round { width: 76px; height: 76px; top: max(12px, var(--t)); }
 .round:active { transform: translateY(3px); }
+#repeat::after { content: ""; position: absolute; inset: -14px; }      /* a finger that lands just beside it counts too: 2 cm across on an iPad */
 .left { left: max(14px, var(--l)); } .right { right: max(14px, var(--r)); }
 .small { width: 48px; height: 48px; padding: 7px; right: calc(max(14px, var(--r)) + 14px); top: calc(max(12px, var(--t)) + 92px); opacity: .82; touch-action: none; }
 #holdtip { position: absolute; margin: 0; right: calc(max(14px, var(--r)) + 74px); top: calc(max(12px, var(--t)) + 98px); padding: 6px 14px; border-radius: 18px; background: rgba(255, 250, 238, .95); font-size: 15px; }
