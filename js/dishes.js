@@ -1,5 +1,5 @@
 // Dishes that are played from recipe cards (dishes/<id>.json): find the food, cook it step by step, pack it, and share it.
-// Every card uses the same few gestures: tap, stir, rub, swipe, add and wait. The pictures show what really happens to the food.
+// Every card uses the same few gestures: tap, stir, rub, swipe, cut, add and wait. The pictures show what really happens to the food.
 
 // ---- loading one dish at a time, so that the iPad only holds the pictures it needs
 const Dishes = {
@@ -29,7 +29,7 @@ const tuneOf = (c, meal) => c.id === 'hot_pot' || (meal && c.place === 'bg_palac
 const ROOM = { st_bowl: [230, 118], st_wok: [230, 118], st_pan: [230, 118], st_pot: [215, 108], st_steamer: [220, 112], st_board: [300, 135], st_worktop: [320, 150], st_tray: [280, 130], st_dish: [230, 105], st_grill: [280, 130], st_griddle: [235, 120], st_mortar: [150, 78], st_oven_hot: [200, 100], st_bigbowl: [205, 104], st_plate: [215, 105], st_tamagopan: [210, 120], st_hotpot: [230, 112] };
 const HOT = /^st_(pan|wok|pot|steamer|grill|griddle|oven_hot|tamagopan|hotpot)$/;
 // where a paw holds each tool, measured from the working end
-const GRIP = { wooden_spoon: [150, -226], whisk: [160, -250], ladle: [150, -226], spatula: [160, -236], tongs: [112, -196], knife: [196, -46], brush: [120, -196], chopsticks: [120, -196], fork: [106, -170], spoon: [106, -176], pestle: [84, -180], masher: [140, -250] };
+const GRIP = { wooden_spoon: [150, -226], whisk: [160, -250], ladle: [150, -226], spatula: [160, -236], tongs: [112, -196], brush: [120, -196], chopsticks: [120, -196], fork: [106, -170], spoon: [106, -176], pestle: [84, -180], masher: [140, -250], knife_line: [100, -277], pizza_wheel: [92, -206], scissors_open: [60, -196], scissors_shut: [60, -196], cheese_block: [0, -40], scraper: [0, -96] };
 // how each food goes in: poured in a stream, tipped or sprinkled in bits, or dropped in whole
 const HOW = {}; {
   const pour = { butter_chicken_cream: '#fbf3df', butter_chicken_tomato: '#d9432f', cab_black_vinegar: '#4a2414', kaya_toast_coconut: '#fdfaf0', kettle: '#d5ecf5', mapo_cornflour: '#f6f2e6', milk: '#ffffff', oil: '#e8c33c', ramen_mirin: '#f0cf74', stock: '#e6a93c', tamagoyaki_dashi: '#ecc46a', teriyaki_chicken_sake: '#f1efe2', soy_sauce: '#3b1a10', roti_prata_ghee: '#f6c63a', hp_sesame: '#c89a5e', lasagne_white_bowl: '#fbf4e4', tomato_tin: '#d23a28', beef_noodle_soup_paste: '#a5321c', scones_jam: '#c3202c', scones_cream: '#fff4d8' };
@@ -41,12 +41,13 @@ const SWEET = ['scones', 'pineapple_cake', 'pain_au_chocolat', 'kaya_toast', 'co
 const SOUP = { ramen: '#c98a3c', beef_noodle_soup: '#8a4424', hot_pot: '#e6c07a' };
 
 // ---- drawing the food: a card names one picture, or a list of pictures laid on top of each other
-const layers = (g, L) => { for (const q of [].concat(L ?? [])) { const o = typeof q === 'string' ? { pic: q } : q, a = ART[o.pic]; if (!a) continue; g.save(); g.translate(o.x || 0, o.y || 0); if (o.r) g.rotate(o.r); a.draw(g, 0, 0, o.s || 1); g.restore(); } };
+// Food that is cut live is drawn by cutting.js: k says how far the newest cut has opened since the picture "was".
+const layers = (g, L, k = 1, was) => { [].concat(L ?? []).forEach((q, i) => { const o = typeof q === 'string' ? { pic: q } : q, a = ART[o.pic]; if (!a) return; g.save(); g.translate(o.x || 0, o.y || 0); if (o.r) g.rotate(o.r); if (o.split || o.clip) { if (o.s) g.scale(o.s, o.s); Cutting.draw(g, o, a, was ? Cutting.cuts([].concat(was)[i]) : 9, k); } else a.draw(g, 0, 0, o.s || 1); g.restore(); }); };
 function foodProp(S, stages, station) {
   const [rx, ry] = ROOM[station] || [230, 118];
   return S.add(new Prop(null, 400, 596, { z: 12, w: rx * 2, h: ry * 2, stages, at: 0, sway: 0, extra: [], paint(g, p) {
     const i = Math.min(p.stages.length - 1, Math.floor(p.at + 1e-6)), k = p.at - i, B = p.stages[i + 1]; if (p.sway) { g.translate(Math.sin(p.sway) * 5, Math.cos(p.sway) * 2.5); g.rotate(Math.sin(p.sway) * .035); }
-    if (!B || k < .01) layers(g, p.stages[i]); else { const a = g.globalAlpha; g.globalAlpha = a * clamp(2 - 2 * k, 0, 1); layers(g, p.stages[i]); g.globalAlpha = a * clamp(2 * k, 0, 1); layers(g, B); g.globalAlpha = a; }
+    if (!B || k < .01) layers(g, p.stages[i]); else if (Cutting.more(p.stages[i], B)) layers(g, B, k, p.stages[i]); else { const a = g.globalAlpha; g.globalAlpha = a * clamp(2 - 2 * k, 0, 1); layers(g, p.stages[i]); g.globalAlpha = a * clamp(2 * k, 0, 1); layers(g, B); g.globalAlpha = a; }
     for (const e of p.extra) { g.save(); g.translate(e.x, e.y - (e.drop || 0)); g.scale(1, 1 - (e.sq || 0)); if (e.r) g.rotate(e.r); ART[e.pic].draw(g, 0, 0, e.s || 1); g.restore(); }
     drawSpoilt(g, p); if (p.foam) froth(g, p.foam, rx * .98, ry * .98, p.t, p.froth);
   } }));
@@ -57,7 +58,7 @@ const stepPicture = (s, i) => { const c = canvas(260, 190), g = c.getContext('2d
 // ---- a friend reaches over the worktop and holds the tool. Rumi, the grown-up, holds anything hot or sharp.
 function armFor(S, who, tool, grip) {
   const side = who.x > 400 ? 1 : -1, id = who.id, M = ART[id + '_mitt'], R = ART[id + '_reach'], s = .36, N = 26;
-  const place = () => { const gx = tool.x + side * grip[0] * tool.s, gy = tool.y + grip[1] * tool.s, sx = who.x - side * 78 * who.s, sy = who.y - 292 * who.s, ex = (gx + sx) / 2 + side * 6, ey = (gy + sy) / 2 + 26; return { gx, gy, sx, sy, ex, ey, a: Math.atan2(ey - gy, ex - gx) - Math.PI / 2 }; };
+  const place = () => { const c = Math.cos(tool.r), d = Math.sin(tool.r), u = side * grip[0] * tool.s, v = grip[1] * tool.s, gx = tool.x + u * c - v * d, gy = tool.y + u * d + v * c, sx = who.x - side * 78 * who.s, sy = who.y - 292 * who.s, ex = (gx + sx) / 2 + side * 6, ey = (gy + sy) / 2 + 26; return { gx, gy, sx, sy, ex, ey, a: Math.atan2(ey - gy, ex - gx) - Math.PI / 2 }; };
   // the arm is bent along a curve, one thin slice after another, from the shoulder to the wrist
   const limb = S.add(new Prop(null, 0, 0, { z: tool.z - .4, w: 1, h: 1, paint(g) {
     const q = place(), P = t => [(1 - t) * (1 - t) * q.gx + 2 * t * (1 - t) * q.ex + t * t * q.sx, (1 - t) * (1 - t) * q.gy + 2 * t * (1 - t) * q.ey + t * t * q.sy], w = R.w * .8, h = R.img.height / N;
@@ -68,10 +69,10 @@ function armFor(S, who, tool, grip) {
 }
 // the hands for one step: they follow the finger, or press when it taps
 function makeHands(S, step, K) {
-  const { rumi, pal } = K, tool = step.tool, who = step.grownup ? rumi : pal, side = who === rumi ? -1 : 1, [rx, ry] = ROOM[step.station], H = { all: [], x: 400 + side * 40, y: 592, tool: null };
-  const follow = (o, f, k = .34) => { o.tick = () => { if (o.held) return; const t = f(); o.x += (t.x - o.x) * k; o.y += (t.y - o.y) * k; }; };
+  const { rumi, pal } = K, tool = step.tool, who = step.grownup ? rumi : pal, side = who === rumi ? -1 : 1, [rx, ry] = ROOM[step.station], H = { all: [], x: 400 + side * 40, y: 592, tool: null, who, side };
+  const follow = (o, f, k = .34) => { o.tick = () => { if (o.held) return; const t = f(); o.x += (t.x - o.x) * k; o.y += (t.y - o.y) * k; if (o.turn !== undefined) o.r += (o.turn - o.r) * .2; }; };
   if (tool && GRIP[tool]) {
-    const t = H.tool = S.prop(tool, 400 + side * 560, 420, { z: 30, sx: side }); follow(t, () => ({ x: H.x, y: H.y })); H.all.push(t, ...armFor(S, who, t, GRIP[tool])); H.lift = 74;
+    const t = H.tool = S.prop(tool, 400 + side * 560, 420, { z: step.z || 30, sx: side, s: (Cutting.TOOLS[tool] || {}).s || 1, turn: 0 }); follow(t, () => ({ x: H.x, y: H.y })); H.all.push(t, ...armFor(S, who, t, GRIP[tool])); H.lift = 74;
   } else if (tool === 'rolling_pin') {
     const t = H.tool = S.prop(tool, 400, 1200, { z: 30, s: .96 }), m = mitts(S, who.id, 31); follow(t, () => ({ x: 400 + (H.x - 400) * .3, y: H.y })); m.forEach(q => { q.s = .5; follow(q, () => ({ x: t.x + q.m * 268, y: t.y + 26 - q.m * 32 }), .6); q.r = q.m * -.3; }); H.all.push(t, ...m); H.lift = 60;
   } else if (tool) {
@@ -146,7 +147,7 @@ async function playStep(K, s, next) {
   const { food, st } = K, heat = []; if (hot && s.station !== 'st_oven_hot') heat.push(S.every(s.station === 'st_grill' ? .5 : .34, () => S.steam(400, 520, rx * .55, .62)));
   const loopName = s.sound === 'sizzle' || /pan|wok|griddle|grill/.test(s.station) ? 'sizzle_loop' : s.station === 'st_oven_hot' ? 'oven_loop' : 'boil_loop', cook = (on, v = .5) => { if (hot) Sound.loop(loopName, on, v); };
   // ---- the first hot step and the first sharp step of a visit come with a word about safety
-  const why = s.tool === 'knife' ? 'part_sharp' : hot ? 'part_hot' : null; if (s.grownup && why && !K.told[why]) { K.told[why] = true; rumi.act('nod'); await S.say(why); }
+  const why = /^knife/.test(s.tool) ? 'part_sharp' : /^(pizza_wheel|scissors|cheese_block)/.test(s.tool) ? 'part_sharp_tool' : hot ? 'part_hot' : null; if (s.grownup && why && !K.told[why]) { K.told[why] = true; rumi.act('nod'); await S.say(why); }
   const say = line(s.id, 'say'), H = s.gesture === 'add' || s.gesture === 'wait' ? null : makeHands(S, s, K), n = s.times || 1, sound = s.sound || 'pop'; if (hot) pal.act('sniff');
   const cheer = (o = {}) => S.react(pick([pal, pal, rumi]), pick(['happy', 'giggle', 'happy', 'wow']), { vol: .6, ...o });
 
@@ -157,15 +158,16 @@ async function playStep(K, s, next) {
       if (stir) H.to(400 + Math.cos(a) * rx * .58 * q, 596 + Math.sin(a) * ry * .56 * q); else H.to(clamp(x, 400 - rx * .5, 400 + rx * .5), clamp(y, 596 - ry * .45, 596 + ry * .5));
       if (hot && Math.random() < .2) S.puff(null, H.x + rand(-60, 60), H.y - 10, { dot: 'rgba(255,240,190,.9)', vx: rand(-70, 70), vy: rand(-190, -80), g: 620, s: rand(.5, 1), life: .5, z: 32 }); if (p > .5 && !half) { half = true; cheer({ vol: .5 }); }
     } }); food.at = m; food.sway = 0;
-  } else if (s.gesture.startsWith('swipe')) {
-    const way = s.gesture.slice(6), knife = s.tool === 'knife', flip = sound === 'flip', x0 = 400, spot = k => knife ? x0 + ((k + .5) / n - .5) * Math.min(rx * 1.1, 260) : x0; let k = 0, begun = false; const path = p => { const e = p * 2 - 1; return way === 'down' ? [spot(k), 596 + e * ry * (knife ? .66 : .5)] : way === 'up' ? [spot(k), 600 - e * ry * .55] : [400 + (way === 'left' ? -e : e) * rx * .5, 600]; };
+  } else if (s.gesture === 'cut') await Cutting.step(K, s, { H, say, cook, cheer, sound });
+  else if (s.gesture.startsWith('swipe')) {
+    const way = s.gesture.slice(6), flip = sound === 'flip'; let k = 0, begun = false; const path = p => { const e = p * 2 - 1; return way === 'down' ? [400, 596 + e * ry * .5] : way === 'up' ? [400, 600 - e * ry * .55] : [400 + (way === 'left' ? -e : e) * rx * .5, 600]; };
     S.ask(say).then(() => { if (!begun) teach(S, K, 'line_first'); }); pal.look(400, 560); if (H) H.to(...path(0));
     for (; k < n; k++) {
       if (H) H.to(...path(0)); const from = food.at, to = (k + 1) / n * m;
-      await S.trace({ path, loose: !knife, width: knife ? 64 : 150, start: knife ? 105 : Math.max(rx * 1.05, ry * 1.5), touch: () => { begun = true; }, on: p => { if (H) H.to(...path(p)); if (!flip) food.at = from + (to - from) * p * .7; }, slip: () => { if (H && H.tool) H.tool.wobble(.7); Sound.sfx('miss', { vol: .5 }); S.react(pal, 'oops', { vol: .5 }); if (Sound.speaking !== 'line_first') S.say('line_first'); } });
+      await S.trace({ path, loose: true, width: 150, start: Math.max(rx * 1.05, ry * 1.5), touch: () => { begun = true; }, on: p => { if (H) H.to(...path(p)); if (!flip) food.at = from + (to - from) * p * .7; }, slip: () => { if (H && H.tool) H.tool.wobble(.7); Sound.sfx('miss', { vol: .5 }); S.react(pal, 'oops', { vol: .5 }); if (Sound.speaking !== 'line_first') S.say('line_first'); } });
       cook(true, .36); Sound.sfx(sound, { rate: 1 + k * .02, gap: 0 });
       if (flip) { S.to(food, { y: 520 }, .16, Ease.out); await S.to(food, { sy: .06 }, .16, Ease.in); food.at = to; S.to(food, { y: 596 }, .2, Ease.in); await S.to(food, { sy: 1 }, .2, Ease.out); st.squish(1.4); }
-      else { if (!H) { await S.to(food, { y: 536 }, .16, Ease.out); S.to(food, { y: 596 }, .2, Ease.in); } if (knife) for (let q = 0; q < 6; q++) S.puff(null, spot(k) + rand(-10, 10), 610, { dot: 'rgba(255,250,235,.9)', vx: rand(-80, 80), vy: rand(-120, -40), g: 560, s: rand(.5, .9), life: .4, z: 31 }); await S.to(food, { at: to }, .22); }
+      else { if (!H) { await S.to(food, { y: 536 }, .16, Ease.out); S.to(food, { y: 596 }, .2, Ease.in); } await S.to(food, { at: to }, .22); }
       food.squish(1.2); if (k < n - 1) { if (k === 0 && n > 2) cheer({ vol: .5 }); S.line = say; await S.wait(.12); }
     } food.at = m;
   } else if (s.gesture === 'tap') {
@@ -211,7 +213,16 @@ async function playStep(K, s, next) {
     food.at = m; mild(); leave(S, clock, 320, 0, .4); if (K.lid) await lidOff();
   }
   // ---- what has changed?
-  if (H) H.end(); cook(false); heat.forEach(h => h.stop()); S.line = null; Sound.sfx('sparkle'); S.stars(400, 540, 11); food.squish(2); S.react(pal, pick(['happy', 'purr', 'giggle', 'wow']), { vol: .8 }); rumi.act(pick(['clap', 'nod', 'cheer'])); await S.say(line(s.id, 'done')); await S.wait(.25);
+  if (H) H.end(); cook(false); heat.forEach(h => h.stop()); S.line = null; Sound.sfx('sparkle'); S.stars(400, 540, 11); food.squish(2); S.react(pal, pick(['happy', 'purr', 'giggle', 'wow']), { vol: .8 }); rumi.act(pick(['clap', 'nod', 'cheer']));
+  if (s.wash) { const said = S.say(line(s.id, 'done')); await S.wait(1.4); await rinse(K, s.wash === 'rumi' ? rumi : pal); await said; } else await S.say(line(s.id, 'done')); await S.wait(.25);
+}
+
+// after raw meat the paws are washed: the table is cleared, and two paws rub each other under a cloud of bubbles
+async function rinse(K, who) {
+  const { S } = K, m = mitts(S, who.id, 34), suds = []; await clearTable(K); m.forEach(q => { q.s = .7; q.x = 400 + q.m * 96; }); Sound.sfx('splash'); await Promise.all(m.map(q => S.to(q, { y: 640, r: q.m * -.3 }, .4, Ease.back)));
+  suds.push(S.every(.03, () => { const big = Math.random() < .4; S.puff('fx_bubble', 400 + rand(-130, 130), rand(566, 690), { vx: rand(-40, 40), vy: big ? rand(-130, -50) : rand(-40, 0), life: rand(.7, 1.2), s: big ? rand(.4, .7) : rand(.3, .5), s1: big ? rand(.8, 1.15) : rand(.5, .8), z: 36 }); }));
+  for (let i = 0; i < 5; i++) { if (i % 2 === 0) Sound.sfx('rub', { vol: .8 }); await Promise.all(m.map(q => S.to(q, { x: 400 + q.m * (i % 2 ? 100 : 62), y: 640 + (i % 2 ? 1 : -1) * q.m * 20 }, .24))); }
+  suds[0].stop(); Sound.sfx('splash', { vol: .8 }); await S.wait(.25); Sound.sfx('sparkle'); m.forEach(q => S.stars(q.x, 600, 7)); S.react(who, 'happy', { vol: .7 }); await S.wait(.3); Promise.all(m.map(q => S.to(q, { y: 1240 }, .4, Ease.in))).then(() => S.drop(m));
 }
 
 // Where things wait on the worktop: beside the pot when the screen is wide, in a row below it when the screen is tall.

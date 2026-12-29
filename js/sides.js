@@ -7,8 +7,8 @@ const SIDE_SLOTS = [{ x: 168, y: -98, w: 164, h: 100 }, { x: 168, y: 8, w: 164, 
 const sideFit = (id, q) => { const a = ART[(sideOf(id) || {}).pic]; return a ? Math.min(q.w / 192, q.h / 120, 1.35) * 192 / Math.max(192, a.w) : .5; };
 // draws the chosen sides in their places; the canvas is at the centre of the box
 function drawSides(g, chosen, slots = SIDE_SLOTS) { (chosen || []).forEach((id, i) => { const q = slots[i], s = id && sideOf(id), a = s && ART[s.pic]; if (q && a) { const k = sideFit(id, q); a.draw(g, q.x + (a.ax - a.w / 2) * k, q.y + (a.ay - a.h / 2) * k, k); } }); }
-const loadSides = () => need([...SIDES.map(s => s.pic), 'side_carrot_flowers_1', 'side_carrot_flowers_2', 'side_cutter', 'side_apple_rabbits_1', 'side_apple_rabbits_2', 'side_apple_rabbits_3', 'st_board', 'knife']);
-const SIDE_LINES = [...Object.values(TRAYS), 'side_fruit2', 'sides_done', 'carrot_put', 'carrot_press', 'apple_cut', 'apple_ears'];
+const loadSides = () => need([...SIDES.map(s => s.pic), 'side_carrot_flowers_1', 'side_carrot_flowers_2', 'side_cutter', 'side_apple_rabbits_1', 'side_apple_rabbits_2', 'side_apple_rabbits_3', 'st_board', 'knife_line']);
+const SIDE_LINES = [...Object.values(TRAYS), 'side_fruit2', 'sides_done', 'carrot_put', 'carrot_press', 'apple_lines', 'apple_ears', 'line_first'];
 
 // a little saucer under each choice
 function saucer(g, r) {
@@ -53,7 +53,8 @@ async function chooseSides(S, box, o = {}) {
 }
 
 // ---- two small jobs on the chopping board
-async function board(S, fn) { const b = S.prop('st_board', 400, 1300, { z: 31, s: .9 }); await S.to(b, { y: 604 }, .5, Ease.back); await fn(b); S.line = null; S.to(b, { y: 1300 }, .4, Ease.in).then(() => S.drop(b)); }
+// (the board stands in front of everything, so the star and the dotted line move in front of it too)
+async function board(S, fn) { const b = S.prop('st_board', 400, 1300, { z: 31, s: .9 }), z = S.mark.z; S.layer(S.mark, 35.5); await S.to(b, { y: 604 }, .5, Ease.back); await fn(b); S.line = null; S.layer(S.mark, z); S.to(b, { y: 1300 }, .4, Ease.in).then(() => S.drop(b)); }
 // press a flower out of a round of carrot: put the cutter on it, then push down
 const carrotJob = (S, box, friends) => board(S, async () => {
   const c = S.prop('side_carrot_flowers_1', 330, 1300, { z: 33, s: 1.15 }), k = S.prop('side_cutter', 580, 1300, { z: 35, s: 1.08, pad: 14 }); S.to(c, { y: 612 }, .45, Ease.back); await S.to(k, { y: 610 }, .55, Ease.back); k.home = { x: 580, y: 610, s: 1.08, r: 0 }; S.ask('carrot_put');
@@ -61,9 +62,13 @@ const carrotJob = (S, box, friends) => board(S, async () => {
   await S.stroke({ way: 'down', zone: { x: 330, y: 590, rx: 130, ry: 120 }, need: 240, sound: 'squish', gap: 110, on: p => { k.y = 574 + p * 32; c.sy = 1 - p * .07; } }); c.sy = 1;
   Sound.sfx('pop'); const f = S.prop('side_carrot_flowers_2', 330, 610, { z: 36, s: 1.1 }); S.stars(330, 590, 12); S.to(k, { y: 300, a: 0 }, .4).then(() => S.drop(k)); S.to(c, { a: 0 }, .3).then(() => S.drop(c)); await S.arc(f, 400, 600, .5, 90, { s: 1.35 }); f.squish(3); friends.forEach(a => S.react(a, 'wow', { vol: .5 })); await S.wait(.7); S.drop(f);
 });
-// Rumi cuts the peel, and the child lifts the ears
+// Rumi holds the knife. The child draws the two sides of a little shape in the peel, and then lifts the ears.
+const APPLE = { lines: [[-25, -27, 150, -45], [-25, -27, 172, 16]], bit: [[-12, -18.5], [74, -28], [98, -26], [98, 5], [85, 3]] };
 const appleJob = (S, box, friends) => board(S, async () => {
-  const a = S.prop('side_apple_rabbits_1', 400, 1300, { z: 33, s: 1.5 }); await S.to(a, { y: 606 }, .5, Ease.back); const n = S.prop('knife', 900, 420, { z: 36, s: .8, a: 0 }), said = S.say('apple_cut'); S.to(n, { a: 1 }, .15); await S.to(n, { x: 500, y: 560, r: .12 }, .6); Sound.sfx('crunch', { vol: .5 }); await S.to(n, { x: 428, y: 584 }, .3); await S.to(n, { x: 500, y: 600 }, .25); a.pic = 'side_apple_rabbits_2'; a.squish(1.5); S.to(n, { x: 980, y: 360, a: 0 }, .5).then(() => S.drop(n)); await said; S.ask('apple_ears');
+  const a = S.prop('side_apple_rabbits_1', 400, 1300, { z: 33, s: 2 }); await S.to(a, { y: 606 }, .5, Ease.back); const [rumi, pal = rumi] = friends, H = makeHands(S, { tool: 'knife_line', grownup: true, station: 'st_board', z: 36 }, { rumi, pal });
+  const peel = S.add(new Prop(null, 400, 596, { z: 34, w: 1, h: 1, at: 0, paint(g, p) { g.strokeStyle = 'rgba(92,20,12,.75)'; g.lineWidth = 3.4; g.lineCap = 'round'; for (const [x0, y0, x1, y1] of APPLE.lines.slice(0, Math.round(p.at))) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } } }));
+  let begun = false; S.ask('apple_lines'); await Cutting.along(S, APPLE.lines, { food: peel, H, sound: 'slice', crumb: '#e2503c', touch: () => { begun = true; }, slip: () => { S.react(pal, 'oops', { vol: .5 }); if (Sound.speaking !== 'line_first') S.say('line_first'); } });
+  S.line = null; H.end(); S.drop(peel); a.pic = 'side_apple_rabbits_2'; a.squish(1.5); Sound.sfx('pop'); const bit = S.add(new Prop(null, 400, 606, { z: 35, s: 2, w: 1, h: 1, paint: g => Cutting.draw(g, { clip: APPLE.bit }, ART.side_apple_rabbits_1, 0, 1) })); S.arc(bit, 610, 660, .5, 120, { r: .5, a: 0 }).then(() => S.drop(bit)); await S.wait(.45); S.ask('apple_ears');
   await S.stroke({ way: 'up', zone: { x: 440, y: 596, rx: 150, ry: 120 }, need: 260, sound: 'rub', gap: 120, on: p => { a.r = -p * .06; } }); a.pic = 'side_apple_rabbits_3'; a.r = 0; a.squish(3); Sound.sfx('pop'); S.stars(440, 570, 12); friends.forEach(q => S.react(q, 'wow', { vol: .5 })); await S.wait(.7); S.drop(a);
 });
 

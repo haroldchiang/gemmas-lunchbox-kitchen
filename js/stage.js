@@ -44,7 +44,7 @@ class Prop {
 }
 
 class Scene {
-  constructor(o = {}) { Object.assign(this, { bg: 'bg_garden', items: [], tw: [], tm: [], fx: [], t: 0, w: null, idle: 0, line: null, hand: { a: 0, x: 0, y: 0, p: 0 }, tint: null, asks: 0, order: 0, strip: null, place: null }, o); this.touch = new Map(); this.pokeT = 0; this.add({ z: 21, k: 0, near: 0, update(dt) { markTick(this, dt); }, draw(g) { markDraw(g, this); } }); }
+  constructor(o = {}) { Object.assign(this, { bg: 'bg_garden', items: [], tw: [], tm: [], fx: [], t: 0, w: null, idle: 0, line: null, hand: { a: 0, x: 0, y: 0, p: 0 }, tint: null, asks: 0, order: 0, strip: null, place: null }, o); this.touch = new Map(); this.pokeT = 0; this.mark = this.add({ z: 21, k: 0, near: 0, update(dt) { markTick(this, dt); }, draw(g) { markDraw(g, this); } }); }
   // ---- cast and props
   add(o, z) { if (z !== undefined) o.z = z; o.z = o.z || 0; o.seq = this.order++; o.scene = this; this.items.push(o); this.items.sort((a, b) => a.z - b.z || a.seq - b.seq); return o; }
   prop(pic, x, y, p = {}) { return this.add(new Prop(pic, x, y, p)); }
@@ -96,7 +96,7 @@ class Scene {
   }
   ease(w, to) { const go = () => { if (this.w !== w || w.down) return; w.p = Math.max(to, w.p - .09); if (w.on) w.on(w.p); if (w.p > to) this.wait(.016).then(go); }; go(); }
   // A spot to press: a tap counts when it lands on the star.
-  tapAt(x, y, r = 64, o = {}) { const p = this.spot && !this.spot.gone ? this.spot : this.spot = this.add(new Prop(null, x, y, { z: 22, a: 0, paint(g, q) { starSpot(g, q.t, r); } })); Object.assign(p, { x, y, w: r * 2 - 24, h: r * 2 - 24 }); this.to(p, { a: 1 }, .2); return this.tapOn(p, { hint: p, wrong: o.wrong }).then(() => { p.a = 0; }); }
+  tapAt(x, y, r = 64, o = {}) { const p = this.spot && !this.spot.gone ? this.spot : this.spot = this.add(new Prop(null, x, y, { z: 22, a: 0, paint(g, q) { starSpot(g, q.t, r); } })); Object.assign(p, { x, y, w: r * 2 - 24, h: r * 2 - 24 }); this.to(p, { a: 1 }, .2); return this.tapOn(p, { hint: p, wrong: o.wrong }).then(() => { this.to(p, { a: 0 }, .1); }); }
   answer(v) { const w = this.w; if (!w) return; this.w = null; this.idle = 0; if (w.list) for (const q of w.list) if ('glowTo' in q) q.glowTo = 0; w.ok(v); }
   progress(d, x, y) {
     const w = this.w; if (!w || w.kind !== 'stroke') return; w.got = Math.min(w.need, w.got + d); w.snd += d; this.idle = 0; if (w.sound && w.snd > w.gap) { w.snd = 0; Sound.sfx(w.sound, { pan: (x - 400) / 700 }); }

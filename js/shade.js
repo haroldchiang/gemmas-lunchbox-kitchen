@@ -20,7 +20,7 @@ const Shade = (() => {
     box: [{ c: 0, d: 1, x: 30, y: 26, a: .42 }, { c: 0, d: 1, x: 64, y: 96, a: .24 }],                   // a lunchbox: it is as tall as a cup
   };
   const NONE = /^(fx_|sticker_|charm_|band_|bg_|counter_|thumb_|wrap_|top_|bx_|hand$|hat$|knob$|soap$|sink$|tap_handle$|lid$|basket_front$|palace_table$|st_steamer_lid$|sur_(smudge|puddle|puff|bubble|shoot|yolks|shell))/;
-  const TOOL = /^(wooden_spoon|whisk|ladle|spatula|tongs|knife|brush|chopsticks|fork|spoon|pestle|masher|rolling_pin|cutter|paddle|side_cutter)$|_mitt$/, sort = {};
+  const TOOL = /^(wooden_spoon|whisk|ladle|spatula|tongs|knife|brush|chopsticks|fork|spoon|pestle|masher|rolling_pin|cutter|paddle|side_cutter|knife_line|scraper|pizza_wheel|scissors_open|scissors_shut|cheese_block)$|_mitt$/, sort = {};
   const kind = n => sort[n] || (sort[n] = NONE.test(n) ? 'none' : TOOL.test(n) ? 'hold' : /^(st_|hob$|basket_back$|clock$)/.test(n) ? 'pan' : ART[n].ay / ART[n].h > .78 ? (ART[n].w / ART[n].h > 1.18 ? 'pan' : 'stand') : 'flat');
   function lay(g, m, x, y, sx, sy, r, how, up, a) {
     const [p, q] = LIE[how], f = k => p[k] + (q[k] - p[k]) * up; g.save(); g.globalAlpha *= f('a') * a; g.translate(x + f('x') * Math.abs(sy), y + f('y') * Math.abs(sy)); g.transform(1, 0, f('c'), f('d'), 0, 0); if (r) g.rotate(r); g.scale(sx, sy); g.drawImage(m.c, -m.ax, -m.ay, m.w, m.h); g.restore();

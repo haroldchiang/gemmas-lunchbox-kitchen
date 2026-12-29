@@ -72,7 +72,7 @@ const enter = (S, o, x, y, sec = .6) => S.to(o, { x, y }, sec, Ease.back);
 const leave = async (S, list, dx = 0, dy = 640, sec = .5) => { list = [].concat(list); await Promise.all(list.map(o => S.to(o, { x: o.x + dx, y: o.y + dy }, sec, Ease.in))); S.drop(list); };
 
 // a friend who stands beside the action: at the edge on a wide screen, closer in on a tall one
-const sides = (S, left, right, o = {}) => { for (const a of [left, right]) if (a) a.noTail = true; S.place = () => { const w = View.wide; if (left) left.pose(w ? { x: Math.max(View.L + 120, -70), y: 640, s: .74 } : { x: 112, y: 640, s: .62 }); if (right) right.pose(w ? { x: Math.min(View.R - 120, 870), y: 640, s: .74 } : { x: 688, y: 640, s: .62 }); if (o.more) o.more(w); }; S.place(); };
+const sides = (S, left, right, o = {}) => { for (const a of [left, right]) if (a) a.noTail = true; S.place = () => { const w = View.wide; if (left) left.pose(w ? { x: Math.max(View.L + 120, -70), y: 640, s: .74 } : { x: 112, y: 594, s: .62 }); if (right) right.pose(w ? { x: Math.min(View.R - 120, 870), y: 640, s: .74 } : { x: 688, y: 594, s: .62 }); if (o.more) o.more(w); }; S.place(); };
 
 const SCENES = {};
 
@@ -114,8 +114,8 @@ function bookPaint(g) {
 // ================================================================ cooking
 SCENES.cook = { bg: 'bg_kitchen', music: 'asia_japan', voice: ['wash_tap', 'wash_rub', 'wash_rinse', 'wash_done', 'rinse', 'rinse_1', 'rinse_2'], async run(S) {
   const f = Game.filling, rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true }); sides(S, rumi, pal);
-  S.strip = new Strip(['soap', 'wash_bowl', 'clock', 'pot', 'salt_jar', 'bowl_' + f, 'rb3', 'nori_sheet']); const K = { S, f, rumi, pal, friend: Game.friend, told: Game.told = Game.told || {} };
-  const steps = [washHands, washRice, soakRice, cookRice, wetAndSalt, fillRice, pressRice, wrapRice]; Sound.ready(SCENES.cook.voice);
+  S.strip = new Strip(['soap', 'wash_bowl', 'clock', 'pot', 'salt_jar', 'bowl_' + f, 'rb3', 'scissors_shut', 'nori_sheet']); const K = { S, f, rumi, pal, friend: Game.friend, told: Game.told = Game.told || {} };
+  const steps = [washHands, washRice, soakRice, cookRice, wetAndSalt, fillRice, pressRice, cutNori, wrapRice]; Sound.ready(SCENES.cook.voice);
   for (let i = Game.from || 0; i < steps.length; i++) { S.strip.next(i); Game.step = steps[i].name; await steps[i](K); await Garnish.rice(K, steps[i].name); await Surprises.rice(K, steps[i].name, steps[i + 1]); } Game.from = 0; Game.step = ''; return 'pack';
 } };
 
@@ -233,10 +233,23 @@ async function pressRice(K) {
   Sound.sfx('sparkle'); S.stars(400, 600, 14); await S.say('pressed');
 }
 
+// Rumi cuts the sheet of seaweed into three strips, and the rice ball waits beside the board
+const THIRDS = { big: 1.7, art: [[-62, -114, 62, -114], [-62, -54, 62, -54]], line: [[51, -105, 51, 105], [-51, -105, -51, 105]] };      // the sheet lies on its side: where the cuts are in the picture, and on the board
+async function cutNori(K) {
+  const { S, pal, rumi, ball, paws: [l, r] } = K, stage = n => [{ pic: 'nori_sheet', x: -84 * THIRDS.big, r: Math.PI / 2, s: THIRDS.big, split: { lines: THIRDS.art, n, gap: 9 } }]; await need(['st_board', 'scissors_open', 'scissors_shut']); Sound.ready(['cut_nori', 'cut_nori_done', 'part_sharp_tool', 'wrap', 'wrapped']);
+  S.to(l, { y: 1300 }, .4, Ease.in); S.to(r, { y: 1300 }, .4, Ease.in); S.layer(ball, 9); S.to(ball, View.wide ? { x: Math.min(View.R - 90, 812), y: 640, s: .6 } : { x: 650, y: Math.min(View.B - 16, 880), s: .5 }, .5); const board = K.board = S.prop('st_board', 400, 1300, { z: 12 }), food = K.sheet = foodProp(S, [stage(0), stage(1), stage(2)], 'st_board'); food.y = 1300; food.z = 13; S.layer(food, 13); S.to(board, { y: 604 }, .55, Ease.back); await S.to(food, { y: 596 }, .55, Ease.back); Sound.sfx('nori');
+  if (!K.told.part_sharp_tool) { K.told.part_sharp_tool = true; rumi.act('nod'); await S.say('part_sharp_tool'); }
+  const H = makeHands(S, { tool: 'scissors_open', grownup: true, station: 'st_board' }, K); let begun = false; S.ask('cut_nori').then(() => { if (!begun) teach(S, K, 'line_first'); }); pal.look(400, 560);
+  await Cutting.along(S, THIRDS.line, { food, H, sound: 'snip', crumb: '#2f5a3c', touch: () => { begun = true; }, slip: () => { S.react(pal, 'oops', { vol: .5 }); if (Sound.speaking !== 'line_first') S.say('line_first'); }, cut: () => { board.squish(.7); S.line = 'cut_nori'; } });
+  H.end(); S.line = null; Sound.sfx('sparkle'); S.stars(400, 540, 11); S.react(pal, 'wow', { vol: .8 }); rumi.act('clap'); await S.say('cut_nori_done'); S.layer(ball, 30);
+}
+
 async function wrapRice(K) {
-  const { S, pal, rumi, ball, f, paws: [l, r] } = K, sheet = S.prop('nori_sheet', 1000, 640, { z: 29, s: 1.1 }); S.to(l, { x: 176, y: 712 }, .4); S.to(r, { x: 624, y: 712 }, .4); S.to(ball, { y: 616 }, .4);
+  const { S, pal, rumi, ball, f, paws: [l, r] } = K;
+  // one strip comes along to the rice ball, and the other two leave with the board
+  const a = ART.nori_sheet, c = canvas(60 * 2, 124 * 2), q = c.getContext('2d'); q.scale(2, 2); q.translate(30, 62); q.rotate(Math.PI / 2); a.draw(q, 0, 84); ART.nori_strip = new Picture(c, { w: 60, h: 124 }); const sheet = S.prop('nori_strip', 400, 596, { z: 29, s: THIRDS.big }), rest = [K.board, K.sheet].filter(Boolean); K.board = K.sheet = null; if (rest.length) { rest[1].stages = rest[1].stages.slice(-1); rest[1].at = 0; leave(S, rest, 0, 720, .5); } S.to(ball, { x: 400, s: 1.22 }, .45); S.to(l, { x: 176, y: 712 }, .4); S.to(r, { x: 624, y: 712 }, .4); S.to(ball, { y: 616 }, .4);
   ball.wrap = 0; ball.top = 0; ball.over = (g, p) => { const W = 50, H = 118; g.save(); const up = H * p.wrap, down = (H + 12) * (1 - p.wrap); if (p.laid) { g.save(); g.beginPath(); g.rect(-W, 8, 2 * W, down); g.clip(); ART.nori_sheet.draw(g, 0, 8 + H + 12, .82, .76); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-W, 8, 2 * W, down); g.restore(); if (up > 1) { g.save(); g.beginPath(); g.rect(-W, 10 - up, 2 * W, up); g.clip(); ART.nori_sheet.draw(g, 0, 10, .82, .74); g.restore(); if (p.wrap < .98) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(-W, 10 - up, 2 * W, 5); } } } if (p.top > .01) ART['top_' + f].draw(g, 0, -210, .82 * p.top); g.restore(); };
-  await S.arc(sheet, 400, 770, .6, 60, { s: .98 }); Sound.sfx('nori'); ball.laid = true; S.drop(sheet); S.ask('wrap'); await S.trace({ path: p => [400, 744 - p * 236], loose: true, width: 130, start: 190, touch: () => Sound.sfx('nori', { vol: .6 }), on: p => { ball.wrap = p; } });
+  await S.arc(sheet, 400, 659, .6, 40, { s: 2.03 }); Sound.sfx('nori'); ball.laid = true; S.drop(sheet); S.ask('wrap'); await S.trace({ path: p => [400, 744 - p * 236], loose: true, width: 130, start: 190, touch: () => Sound.sfx('nori', { vol: .6 }), on: p => { ball.wrap = p; } });
   await S.to(ball, { wrap: 1 }, .15); ball.squish(3); Sound.sfx('nori'); await S.to(ball, { top: 1 }, .4, Ease.back); Sound.sfx('success'); S.stars(400, 560, 22); S.hearts(400, 480, 6); S.react(pal, 'happy'); S.react(rumi, 'happy', { quiet: true }); S.to(ball, { y: 650, s: 1.34 }, .5, Ease.back); await S.say('wrapped'); S.react(pal, 'purr'); await S.wait(.7);
 }
 
