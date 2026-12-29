@@ -25,10 +25,10 @@ const Cutting = (() => {
     }).sort((p, q) => p.low - q.low);
     kept.set(key, { of: a, list }); return list;
   }
-  // the first "from" lines are quite open, and the others are k open
-  function draw(g, o, a, from, k) {
+  // the first "from" lines are quite open, and the others are k open. When some pieces are eaten, left is how many are still there: the ones at the back go first
+  function draw(g, o, a, from, k, left) {
     if (!o.split || !o.split.n) { g.save(); if (o.clip) { shape(g, o.clip); g.clip(); } a.draw(g, 0, 0); g.restore(); return; }
-    const { lines, gap = 14 } = o.split; for (const q of pieces(o, a)) { let dx = 0, dy = 0; q.m.forEach((s, j) => { const [x0, y0, x1, y1] = lines[j], v = s * gap / 2 * (j < from ? 1 : k) / Math.hypot(x1 - x0, y1 - y0); dx += (y1 - y0) * v; dy -= (x1 - x0) * v; }); g.drawImage(q.c, q.x + dx, q.y + dy, q.w, q.h); }
+    const { lines, gap = 14 } = o.split; const all = pieces(o, a); for (const q of left === undefined ? all : all.slice(all.length - left)) { let dx = 0, dy = 0; q.m.forEach((s, j) => { const [x0, y0, x1, y1] = lines[j], v = s * gap / 2 * (j < from ? 1 : k) / Math.hypot(x1 - x0, y1 - y0); dx += (y1 - y0) * v; dy -= (x1 - x0) * v; }); g.drawImage(q.c, q.x + dx, q.y + dy, q.w, q.h); }
   }
   // is B the same food as A, with one more cut in it?
   const list = L => [].concat(L ?? []), cuts = q => q && q.split ? q.split.n : 0;

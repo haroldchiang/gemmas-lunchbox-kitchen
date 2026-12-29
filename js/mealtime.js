@@ -60,8 +60,11 @@ const Mealtime = (() => {
   const needArt = () => need([...NAMES, 'spoon', 'fork', 'chopsticks', 'milk', 'tomato']);
   const holding = (M, a) => { a.busy = true; if (!a.bites) a.bites = 0; a.hold = g => { g.save(); g.translate(0, 74); M.food(g, a.bites); g.restore(); }; a.setRest({ armL: -2.72, armR: -2.72, mood: 'calm' }); };
   const empty = a => { a.hold = null; a.busy = true; a.setRest({ mood: 'calm' }); };
+  // food in slices: one slice goes with every portion, and Rumi brings more when there are not enough
+  const take = M => { const d = M.dish; if (d.left === undefined) return; if (!d.left) d.left = d.all; d.left--; };
+  async function more(M, n) { const { S, dish } = M; if (!(dish.left < n)) return; const { s } = dish; await S.to(dish, { s: 0 }, .25, Ease.in); dish.left = dish.all; Sound.sfx('pop'); await S.to(dish, { s }, .5, Ease.back); }
   // one portion hops from the dish to a friend
-  async function help(M, a, i) { const { S, dish } = M; Sound.sfx('pop', { rate: 1 + i * .1, gap: 0 }); const o = S.add(new Prop(null, dish.x + (i - 1.5) * 40, dish.y - 90, { z: 20, w: 120, h: 120, s: .4, paint: g => M.food(g, 0) })); await S.arc(o, a.x, a.y - 256 * kOf(a), .55, 90, { s: kOf(a) }); S.drop(o); a.bites = 0; holding(M, a); }
+  async function help(M, a, i) { const { S, dish } = M; take(M); Sound.sfx('pop', { rate: 1 + i * .1, gap: 0 }); const o = S.add(new Prop(null, dish.x + (i - 1.5) * 40, dish.y - 90, { z: 20, w: 120, h: 120, s: .4, paint: g => M.food(g, 0) })); await S.arc(o, a.x, a.y - 256 * kOf(a), .55, 90, { s: kOf(a) }); S.drop(o); a.bites = 0; holding(M, a); }
   // a friend leans in close, over the food; the others make room
   async function lean(M, a, z = 7) { M.near = a; M.S.layer(a, M.table ? 7 : z); a.busy = true; await Promise.all(M.cast.map(q => M.S.to(q, M.spot(q), .55, q === a ? Ease.back : Ease.io))); }
   async function home(M) { const a = M.near; if (!a) return; M.near = null; M.S.line = null; await Promise.all(M.cast.map(q => M.S.to(q, M.spot(q), .45))); M.S.layer(a, 3 + (M.cast.indexOf(a) % 2) * .1); if (!a.hold) holding(M, a); }
@@ -83,7 +86,7 @@ const Mealtime = (() => {
     // ================================================================ openings
     // the child hands the first plate to a friend who is waving, and then the others help themselves
     async pass(M) {
-      const { S, cast, dish } = M, a = guest(M), q = thing(S, dish.x, dish.y - 30, 150, 130, 24, g => { g.translate(0, 58); M.food(g, 0); }, { s: .3 }); cast.forEach(c => { c.idles = false; }); a.act('bigwave'); S.noise(a, 'hello'); Sound.sfx('pop'); await S.to(q, { s: 1.1 }, .4, Ease.back);
+      const { S, cast, dish } = M, a = guest(M), q = thing(S, dish.x, dish.y - 30, 150, 130, 24, g => { g.translate(0, 58); M.food(g, 0); }, { s: .3 }); take(M); cast.forEach(c => { c.idles = false; }); a.act('bigwave'); S.noise(a, 'hello'); Sound.sfx('pop'); await S.to(q, { s: 1.1 }, .4, Ease.back);
       const beat = S.every(1.9, () => { if (!a.gest) a.act('wave'); }); S.ask('meal_pass'); await S.dragTo([q], { hint: q, to: () => ({ x: a.x, y: a.y - 300 * kOf(a), rx: 105, ry: 150 }) }); beat.stop(); cast.forEach(c => { c.idles = true; }); await S.to(q, { x: a.x, y: a.y - 314 * kOf(a), s: kOf(a) }, .2); S.drop(q); a.bites = 0; holding(M, a); a.mood = 'happy'; S.hearts(a.x, a.y - 600 * a.s, 4); S.noise(a, 'happy'); Sound.sfx('choose');
       await S.say('meal_pass_done'); await Promise.all(cast.filter(q => q !== a).map((q, i) => S.wait(i * .16).then(() => help(M, q, i)))); await S.wait(.2);
     },
@@ -139,7 +142,7 @@ const Mealtime = (() => {
     },
     // one friend has nothing left: share a piece
     async share(M) {
-      const { S, dish } = M, a = guest(M); a.bites = 3; a.hold = null; a.idles = false; a.setRest({ armL: -.5, armR: -.5, mood: 'oops', lookY: .8 }); S.noise(a, 'oops'); a.hop(14); const glow = S.every(1.7, () => a.hop(10)); await S.wait(.5);
+      const { S, dish } = M, a = guest(M); a.bites = 3; a.hold = null; a.idles = false; a.setRest({ armL: -.5, armR: -.5, mood: 'oops', lookY: .8 }); S.noise(a, 'oops'); a.hop(14); const glow = S.every(1.7, () => a.hop(10)); await S.wait(.5); await more(M, 1); take(M);
       const plate = S.prop('meal_plate', dish.x, dish.y + 420, { z: 23, s: .82, over: g => { g.save(); g.translate(0, 26); M.food(g, 0); g.restore(); } }); await S.to(plate, { y: dish.y - 60 }, .5, Ease.back); S.ask('meal_share'); await S.dragTo([plate], { hint: plate, to: () => ({ x: a.x, y: a.y - 270 * kOf(a), rx: 115, ry: 165 }) }); glow.stop();
       S.line = null; S.arc(plate, a.x, a.y - 250 * kOf(a), .2, 10, { s: .6, a: 0 }).then(() => S.drop(plate)); a.idles = true; a.bites = 1; holding(M, a); a.hop(50); a.mood = 'star'; S.noise(a, 'happy'); S.hearts(a.x, a.y - 560 * a.s, 8); for (const q of M.cast) if (q !== a) S.hearts(q.x, q.y - 600 * q.s, 1); await well(M, 'meal_share_done', a.x, a.y - 380 * a.s);
     },
@@ -202,7 +205,7 @@ const Mealtime = (() => {
   // ================================================================ moments that belong to one friend
   // the smell of food wakes a sleepy friend, coaxes a shy one, and wins over a proud one
   async function offer(M, a, name, before, after) {
-    const { S } = M, back = clear(M); empty(a); a.idles = false; await lean(M, a); before(a); const q = thing(S, View.wide ? 690 : 640, 700, 150, 130, 27, g => { g.translate(0, 58); M.food(g, 0); }, { s: .2 }); Sound.sfx('pop'); await S.to(q, { s: 1.25 }, .4, Ease.back); S.ask('meal_' + name);
+    const { S } = M, back = clear(M); empty(a); a.idles = false; await lean(M, a); before(a); take(M); const q = thing(S, View.wide ? 690 : 640, 700, 150, 130, 27, g => { g.translate(0, 58); M.food(g, 0); }, { s: .2 }); Sound.sfx('pop'); await S.to(q, { s: 1.25 }, .4, Ease.back); S.ask('meal_' + name);
     const waft = S.every(.35, () => S.steam(q.x, q.y - 40, 30, .45)); await S.dragTo([q], { hint: q, to: () => { const m = a.curl > .5 ? { x: a.x, y: a.y - 190 * kOf(a) } : mouth(a); return { x: m.x, y: m.y, rx: 135, ry: 120 }; }, over: (p, inn) => { if (inn && !a.gest) a.act('sniff', { sec: .8 }); } }); waft.stop(); S.line = null;
     await after(a, q); const m = mouth(a); await S.to(q, { x: m.x, y: m.y + 40, s: .9 }, .2); S.drop(q); a.idles = true; a.bites = 1; holding(M, a); yum(M, a); noise(M); S.hearts(a.x, m.y - 120, 7); await well(M, 'meal_' + name + '_done', a.x, m.y); await back();
   }
@@ -213,7 +216,7 @@ const Mealtime = (() => {
     beat.stop(); S.line = null; a.idles = true; S.react(a, 'happy'); await S.wait(.3); await well(M, 'meal_' + name + '_done', a.x, 260);
   }
   async function count(M, a, name) {
-    const { S, dish } = M; empty(a); await lean(M, a); S.react(a, 'purr'); S.ask('meal_' + name); dish.pad = 40; for (let n = 1; n <= 3; n++) { await S.tapOn([dish], { hint: dish }); dish.squish(2); S.line = 'meal_' + name; Sound.sfx('pop', { rate: 1 + n * .12 }); const q = thing(S, dish.x, dish.y - 90, 130, 130, 27, g => { g.translate(0, 58); M.food(g, 0); }, { s: .5 }); a.mouthTo = 1; await S.arc(q, mouth(a).x, mouth(a).y, .5, 130, { s: .55 }); S.drop(q); yum(M, a); noise(M); S.say(['one', 'two', 'three'][n - 1]); await S.wait(.45); }
+    const { S, dish } = M; empty(a); await more(M, 3); await lean(M, a); S.react(a, 'purr'); S.ask('meal_' + name); dish.pad = 40; for (let n = 1; n <= 3; n++) { await S.tapOn([dish], { hint: dish }); take(M); dish.squish(2); S.line = 'meal_' + name; Sound.sfx('pop', { rate: 1 + n * .12 }); const q = thing(S, dish.x, dish.y - 90, 130, 130, 27, g => { g.translate(0, 58); M.food(g, 0); }, { s: .5 }); a.mouthTo = 1; await S.arc(q, mouth(a).x, mouth(a).y, .5, 130, { s: .55 }); S.drop(q); yum(M, a); noise(M); S.say(['one', 'two', 'three'][n - 1]); await S.wait(.45); }
     dish.pad = 20; S.line = null; a.act('trick'); S.noise(a, 'trick'); await S.wait(.5); await well(M, 'meal_' + name + '_done', a.x, 300);
   }
   const OWN = {

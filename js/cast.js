@@ -102,6 +102,8 @@ const GESTURES = {
   groom: { d: 2.8, start: a => { a.mood = 'yum'; }, f: (a, t) => { a.armLTo = -2.3 + Math.sin(t * 9) * .1; a.tongue = Math.max(0, Math.sin(t * 9)); a.tiltTo = -.12; a.nodTo = Math.sin(t * 9) * 4; } },
   politeclap: { d: 1.8, start: a => { a.mood = 'calm'; }, f: (a, t) => { const k = Math.sin(t * 9); a.armLTo = a.armRTo = -.42 - .1 * k; a.lidTo = .55; a.smirk = 1; } },
 };
+// how wide a friend is in the middle of a spin: never as thin as paper
+const turned = a => { const c = Math.cos(a); return Math.sign(c || 1) * (.36 + .64 * Math.abs(c)); };
 class Actor {
   constructor(id, x = 0, y = 0, s = .5) {
     Object.assign(this, {
@@ -172,7 +174,7 @@ class Actor {
     g.save(); g.globalAlpha *= this.alpha; g.translate(this.x, this.y); g.scale(this.flip ? -k : k, k);
     if (!Shade.actor(g, this, hop) && !this.noShadow) { g.fillStyle = 'rgba(60,34,16,.2)'; g.beginPath(); g.ellipse(0, -4, 176 - hop * .5, 24, 0, 0, TAU); g.fill(); }
     const duck = this.counter ? this.curl : 0, ball = this.counter ? 0 : this.curl;                                                        // Bramble curls up, or ducks behind the worktop
-    g.translate(0, -hop + duck * 168); g.rotate(this.lean + Math.sin(this.t * .9) * .008 * (w.sway || 1)); g.scale((1 - sq * .6) * (this.spin ? Math.cos(this.spin) || .02 : 1), 1 + sq);
+    g.translate(0, -hop + duck * 168); g.rotate(this.lean + Math.sin(this.t * .9) * .008 * (w.sway || 1)); g.scale((1 - sq * .6) * (this.spin ? turned(this.spin) : 1), 1 + sq);
     if (ball > .5 && ART[this.id + '_ball']) { const u = clamp((ball - .5) * 2, 0, 1); g.rotate(this.roll); ART[this.id + (this.peep ? '_peep' : '_ball')].draw(g, 0, 0, 1.3 + (1 - u) * .12, 1.3 - (1 - u) * .1); g.restore(); return; }
     if (ball) g.scale(1 + ball * .16, 1 - ball * .62);
     // tail

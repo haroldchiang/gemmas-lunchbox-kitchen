@@ -36,6 +36,8 @@ const Sound = (() => {
     const p = bytes(path).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then(b => { buf.set(path, b); wait.delete(path); return b; }, e => { wait.delete(path); throw e; });
     wait.set(path, p); return p;
   }
+  // while the title is on the screen, fetch the narrator and the effects, so that the first words come at once
+  const ahead = () => { for (const n of ['voice/welcome.mp3', 'sfx/pop.mp3']) bytes(n).catch(() => {}); };
   // keep only what is needed in memory: decoded sound is large
   function trim(kind, keep) { const k = [...buf.keys()].filter(n => n.startsWith(kind)); while (k.length > keep) buf.delete(k.shift()); }
 
@@ -86,6 +88,6 @@ const Sound = (() => {
   const quiet = () => { for (const n of [...loops.keys()]) loop(n, false); };
   function preload(names) { if (!ctx) return; let i = 0; const next = () => { if (i < names.length) load(sfxFile(names[i++])).catch(() => {}).then(next); }; for (let k = 0; k < 5; k++) next(); }
   function set(kind, value) { on[kind] = value; if (!ctx) return; const t = ctx.currentTime; if (kind === 'music') gMusic.gain.setTargetAtTime(value ? .5 : 0, t, .1); if (kind === 'voice') gVoice.gain.setTargetAtTime(value ? 1.15 : 0, t, .05); if (kind === 'sfx') { gSfx.gain.setTargetAtTime(value ? .8 : 0, t, .05); } }
-  const api = { unlock, wake, music, say, hush, ready, sfx, loop, quiet, preload, set, on, onLine: null, get speaking() { return talk ? talk.id : null; }, get state() { return ctx ? ctx.state : 'locked'; }, get tune() { return tune && tune.name; }, stats: () => ({ decoded: buf.size, loops: [...loops.keys()] }) };
+  const api = { unlock, wake, music, say, hush, ready, ahead, sfx, loop, quiet, preload, set, on, onLine: null, get speaking() { return talk ? talk.id : null; }, get state() { return ctx ? ctx.state : 'locked'; }, get tune() { return tune && tune.name; }, stats: () => ({ decoded: buf.size, loops: [...loops.keys()] }) };
   return api;
 })();

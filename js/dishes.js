@@ -96,9 +96,14 @@ SCENES.make = { get bg() { return Dishes.card.kitchen; }, get counter() { return
   S.strip = new Strip(['soap', ...card.steps.map(stepPicture)]); let from = Game.from || 0; Game.from = 0; const lines = i => card.steps[i] ? ['say', 'done', ...(card.steps[i].items || []).map((_, k) => 'i' + k)].map(k => line(card.steps[i].id, k)) : [];
   if (!from) { Game.step = 'washHands'; await washHands(K); leave(S, [K.sink, K.tap, K.handle], 0, 640); S.drop(K.water); await Surprises.between(K, { id: 'wash' }, card.steps[0]); from = 1; }
   for (let i = from - 1; i < card.steps.length; i++) { const s = card.steps[i]; S.strip.next(i + 1); Game.step = s.id; Sound.ready([...lines(i), ...lines(i + 1)]); await playStep(K, s, card.steps[i + 1]); await Garnish.after(K, s); await Surprises.between(K, s, card.steps[i + 1]); }
-  Game.step = ''; const hot = K.food; await clearTable(K); const d = S.prop(card.serve.pic, 400, 760, { z: 20, s: .2 }); Sound.sfx('success'); S.stars(400, 600, 24); S.hearts(400, 480, 6); await S.to(d, { s: Math.min(1.06, 500 / d.art.w), y: 742 }, .55, Ease.back); S.react(pal, 'happy'); S.react(rumi, 'happy', { quiet: true }); if (hot) for (let k = 0; k < 6; k++) S.wait(k * .3).then(() => S.steam(400, 560, 110, .9));
+  Game.step = ''; const hot = K.food; await clearTable(K); const d = served(S, card, 400, 760, { z: 20, s: .2 }); Sound.sfx('success'); S.stars(400, 600, 24); S.hearts(400, 480, 6); await S.to(d, { s: Math.min(1.06, 500 / d.art.w), y: 742 }, .55, Ease.back); S.react(pal, 'happy'); S.react(rumi, 'happy', { quiet: true }); if (hot) for (let k = 0; k < 6; k++) S.wait(k * .3).then(() => S.steam(400, 560, 110, .9));
   await S.say(pick(['brilliant', 'well_done', 'lovely'])); await S.wait(.8); S.react(pal, 'purr'); await S.wait(.7); return 'lunch';
 } };
+// the finished dish. Food that the child has cut stays cut, and one slice goes with every portion: left is how many slices are still there
+function served(S, card, x, y, o) {
+  const q = card.serve.slices; if (!q) return S.prop(card.serve.pic, x, y, o);
+  return S.prop(q.under, x, y, { left: q.n, all: q.n, over: (g, p) => { g.save(); g.translate(0, q.y); g.scale(q.k, q.k); Cutting.draw(g, q, ART[q.pic], q.split.n, 1, p.left); g.restore(); }, ...o });
+}
 async function clearTable(K, dx = -900) { const { S, st, food, lid } = K; K.st = K.food = K.lid = null; const all = [st, food, lid].filter(Boolean); if (all.length) await leave(S, all, dx, 0, .5); }
 
 // a move is explained once in a visit, the first time that the child meets it
@@ -274,7 +279,7 @@ const CRUMB = { slurp: 'rgba(214,150,70,.9)', munch: '#fff3da', crunch: '#e9b866
 
 SCENES.table = { get bg() { return Dishes.card.place; }, get music() { return tuneOf(Dishes.card, true); }, get voice() { const c = Dishes.card; return ['picnic', 'taste', line('serve'), 'yum', c.serve.eat === 'slurp' ? 'slurp_2' : 'bite_2', ...(c.spicy ? ['chilli', 'chilli_yes', 'chilli_no', 'spicy', 'milk_hot', 'better'] : []), 'all_gone', 'sticker', 'again']; }, async run(S) {
   const card = Dishes.card, sv = card.serve, outdoors = /picnic|garden/.test(card.place), order = ALL.filter(i => i !== Game.friend); order.splice(1, 0, Game.friend); const cast = order.map((id, i) => S.actor(id, 0, 606, .66, { z: 3 + (i % 2) * .1, busy: false }));
-  const table = card.place === 'bg_palace' ? S.prop('palace_table', 400, 900, { z: 8, s: .94 }) : null, dish = S.prop(sv.pic, 400, 736, { z: 10, s: sv.s || 1, pad: 20 }); if (table) for (const a of cast) a.noTail = true;
+  const table = card.place === 'bg_palace' ? S.prop('palace_table', 400, 900, { z: 8, s: .94 }) : null, dish = served(S, card, 400, 736, { z: 10, s: sv.s || 1, pad: 20 }); if (table) for (const a of cast) a.noTail = true;
   const look = lookNow(), at = Boxes.slots(look), lunch = boxProp(S, 400, 1300, { z: 11, s: .36, look, food: SOUP[card.id] ? 0 : 1, sides: [...(Game.sides || [])], sideSlots: mealSlots(at.sides, at.main), over: boxFood(card) }); await Boxes.load(look);
   S.place = () => { const d = View.wide ? 246 : 200, s = View.wide ? .68 : .58; cast.forEach((a, i) => a.pose({ x: 400 + (i - 1.5) * d, y: View.wide ? 578 : 584, s })); dish.y = View.wide ? 744 : 760; if (table) dish.y = 742; const w = View.wide; lunch.pose = w ? [Math.min(View.R - 124, 850), 690, .36] : View.B > 850 ? [400, View.B - 58, .27] : [716, 710, .26]; [lunch.x, lunch.y, lunch.s] = lunch.pose; }; S.place(); if (outdoors) S.every(.5, () => S.puff('fx_petal', rand(View.L, View.R), View.T - 20, { vx: rand(-30, 10), vy: rand(50, 90), vr: rand(-2, 2), life: 9, s: rand(.5, .9), z: 2 }));
   cast.forEach((a, i) => S.wait(.3 + i * .16).then(() => S.react(a, i % 2 ? 'happy' : 'hello', { vol: .7, quiet: i === 3 }))); await S.say(line('serve'));

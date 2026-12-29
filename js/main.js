@@ -57,7 +57,7 @@ function pageList(id, rows) {
 const tuneList = () => { pageList('tunelist', TUNES.map(t => ({ ...t, where: t.country.replace(/ \(.*/, ''), text: t.origin }))); pageList('factlist', FACTS); };
 // the version number, in small print on the title screen and at the end of the grown-ups' corner
 el('ver').textContent = el('version').textContent = 'Version ' + GAME_VERSION; for (const n of GAME_NEWS) { const p = document.createElement('p'); p.textContent = (GAME_NEWS.length > 1 ? n.v + ': ' : 'New in this version: ') + n.text; el('news').append(p); }
-function parents(open) { el('parents').hidden = !open; if (open) { dishList(); tuneList(); Sound.hush(); for (const [id, k] of [['s-voice', 'voice'], ['s-music', 'music'], ['s-sfx', 'sfx']]) el(id).checked = Sound.on[k]; el('s-words').checked = UI.words; el('fullrow').hidden = !document.fullscreenEnabled; el('shut').focus({ preventScroll: true }); } }
+function parents(open) { el('parents').hidden = !open; if (open) { dishList(); tuneList(); Sound.hush(); for (const [id, k] of [['s-voice', 'voice'], ['s-music', 'music'], ['s-sfx', 'sfx']]) el(id).checked = Sound.on[k]; el('s-words').checked = UI.words; el('fullrow').hidden = !document.fullscreenEnabled; el('homerow').hidden = window.top !== window || !/^http/.test(location.protocol) || !!navigator.standalone || matchMedia('(display-mode: standalone)').matches; el('shut').focus({ preventScroll: true }); } }
 el('shut').addEventListener('click', () => parents(false)); el('parents').addEventListener('click', e => { if (e.target === el('parents')) parents(false); }); addEventListener('keydown', e => { if (e.key === 'Escape') { parents(false); el('ask').hidden = true; } });
 for (const [id, k] of [['s-voice', 'voice'], ['s-music', 'music'], ['s-sfx', 'sfx']]) el(id).addEventListener('change', e => { Sound.set(k, e.target.checked); Save.write(); });
 el('s-words').addEventListener('change', e => { UI.words = e.target.checked; UI.caption(Sound.speaking); Save.write(); });
@@ -66,7 +66,7 @@ el('wipe').addEventListener('click', e => { Game.stickers = []; Save.write(); e.
 
 // ---- begin
 async function begin(state) {
-  Save.read(); layout(); clockLast = performance.now(); requestAnimationFrame(frame); await need(FIRST); stickerBook = loadStickers(); everything = rest().then(() => { everything = null; });
+  Save.read(); layout(); clockLast = performance.now(); requestAnimationFrame(frame); await need(FIRST); stickerBook = loadStickers(); everything = rest().then(() => { everything = null; Sound.ahead(); });
   if (state && state.friend) Object.assign(Game, state); const at = new URLSearchParams(location.search); if (at.get('friend')) { Game.friend = at.get('friend'); Game.filling = FILLING[Game.friend]; } if (at.get('step')) Game.from = +at.get('step'); if (at.get('dish')) { Game.dish = at.get('dish'); await Promise.all([Dishes.load(Game.dish), stickerBook, everything]); }
   go(SCENES[at.get('scene')] ? at.get('scene') : 'title');
 }
