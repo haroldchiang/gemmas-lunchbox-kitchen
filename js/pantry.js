@@ -1,5 +1,5 @@
-// The pantry. The narrator asks for one food at a time, and only that one may go into the basket; other foods stand on the shelves as well.
-// The child first hears what it looks like. A moment later its picture appears above the friend, and after two wrong tries the friend points at it.
+// The pantry. The strip at the top is the shopping list, and the foods on it may go into the basket in any order. Other foods stand on the shelves as well; those slide back.
+// The narrator helps by describing one food that is still needed. A moment later its picture appears above the friend, and after two wrong tries the friend points at it.
 // Load it after dishes.js and before friends.js.
 // Foods that are not in the recipe, each with the foods that look too much like it to stand on the same shelf.
 const SPARE = {
@@ -15,35 +15,40 @@ function needBubble(g, pic) {
   g.strokeStyle = '#f0b94a'; g.lineWidth = 5; g.beginPath(); g.ellipse(0, 0, 89, 75, 0, 0, TAU); g.stroke(); const a = ART[pic]; if (a) { const s = Math.min(130 / a.w, 112 / a.h); a.draw(g, (a.ax - a.w / 2) * s, (a.ay - a.h / 2) * s, s); }
 }
 
-// list: the foods in the order in which they are asked for, each { pic, k (its size), find, got, no (what the narrator says) }. extra: the foods that are not needed.
+// list: the foods of the recipe, each { pic, k (its size), find, got, no (what the narrator says) }. extra: the foods that are not needed.
 async function shopping(S, list, extra) {
-  const spare = [...extra]; await need(spare.slice(0, 7).map(q => q.pic));
-  const back = S.prop('basket_back', 400, 776, { s: .86, z: 10 }), front = S.prop('basket_front', 400, 776, { s: .86, z: 20 }), rumi = S.actor('rumi', 0, 0, .7, { z: 24 }), pal = S.actor(Game.friend, 0, 0, .7, { z: 24 }), want = {}; S.strip = new Strip(list.map(q => q.pic));
+  const spare = [...extra], ROOMY = 10, FEW = 4; await need(spare.slice(0, 7).map(q => q.pic));
+  const back = S.prop('basket_back', 400, 776, { s: .86, z: 10 }), front = S.prop('basket_front', 400, 776, { s: .86, z: 20 }), rumi = S.actor('rumi', 0, 0, .7, { z: 24 }), pal = S.actor(Game.friend, 0, 0, .7, { z: 24 }), want = {}; S.strip = new Strip(list.map(q => q.pic), true);
   const bubble = S.add(new Prop(null, 0, 0, { z: 26, s: 0, w: 170, h: 170, bob: 4, paint: g => needBubble(g, want.pic) }));
-  // two shelves of four; on a wide screen the friends stand in front of the ends of the lower one
-  const stand = p => { const low = p.at > 3, w = low && View.wide ? 152 : 172, a = p.art, x = low && View.wide ? 146 + (p.at - 4) * 168 : 115 + p.at % 4 * 190, s = Math.min((p.food.k || 1) * .98, w / a.w, 178 / a.h); return { x: x + (a.ax - a.w / 2) * s, y: (low ? 492 : 254) - Math.max(0, a.h - a.ay - 34) * s, s, r: 0, z: 5 }; };
+  // two shelves of five. On a wide screen the friends stand in front of the ends of the lower one, and the bubble has the right end of the upper one
+  const stand = p => { const low = p.at > 4, i = p.at % 5, from = View.wide ? low ? View.L + 236 : -142 : 0, step = View.wide ? low ? (View.vw - 474) / 5 : 180 : 160, w = Math.min(168, step - 10), a = p.art, x = from + (i + .5) * step, s = Math.min((p.food.k || 1) * .98, w / a.w, 178 / a.h); return { x: x + (a.ax - a.w / 2) * s, y: (low ? 492 : 254) - Math.max(0, a.h - a.ay - 34) * s, s, r: 0, z: 5 }; };
   const items = [], put = (food, at, pop) => { const p = S.prop(food.pic, 0, 0, { z: 5, food, at }); p.home = stand(p); Object.assign(p, p.home); items.push(p); if (pop) { p.s = 0; S.to(p, { s: p.home.s }, .4, Ease.back); } return p; };
-  const places = mixed([0, 1, 2, 3, 4, 5, 6, 7]); for (const q of list) q.p = put(q, places.shift()); while (places.length && spare.length) put(spare.shift(), places.shift());
+  const places = mixed([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]); for (const q of list) q.p = put(q, places.shift()); for (let i = Math.min(4, ROOMY - list.length); i > 0 && spare.length; i--) put(spare.shift(), places.shift());
   S.place = () => {
-    const w = View.wide; rumi.pose({ x: w ? View.L + 122 : 96, y: w ? 800 : View.B + 128, s: w ? .7 : .56 }); pal.pose({ x: w ? View.R - 122 : 704, y: w ? 800 : View.B + 128, s: w ? .7 : .56 }); const h = pal.headAt(); bubble.x = w ? h.x - 34 : 690; bubble.y = w ? 214 : pal.y - 640 * pal.s - 74;
+    const w = View.wide; rumi.pose({ x: w ? View.L + 112 : 96, y: w ? 806 : View.B + 128, s: w ? .64 : .56 }); pal.pose({ x: w ? View.R - 112 : 704, y: w ? 806 : View.B + 128, s: w ? .64 : .56 }); const h = pal.headAt(); bubble.x = w ? h.x - 24 : 690; bubble.y = w ? 220 : pal.y - 640 * pal.s - 74;
     for (const p of items) { p.home = stand(p); if (!(S.w && S.w.held === p)) Object.assign(p, p.home); }
   }; S.place();
   const show = on => S.to(bubble, { s: on ? (View.wide ? .88 : .8) : 0 }, on ? .4 : .2, on ? Ease.back : Ease.in);
-  S.react(pal, 'hello'); await Promise.race([S.say('gather'), S.wait(6)]); await S.wait(.2);
-  for (const [n, q] of list.entries()) {
-    // there are always at least four foods to choose from
-    for (const at of mixed([0, 1, 2, 3, 4, 5, 6, 7]).filter(i => !items.some(p => p.at === i))) if (items.length < 4 && spare.length) put(spare.shift(), at, true);
-    let miss = 0, open = true; want.pic = q.pic; S.strip.next(n); S.ask(q.find); S.wait(4.2).then(() => { if (open) show(true); });
+  // the child may start at once, while the narrator is still telling what to do
+  S.react(pal, 'hello'); const hello = Promise.race([S.say('gather'), S.wait(8)]);
+  const left = [...list], asked = new Set();
+  for (let n = 0; left.length; n++) {
+    // there are always a few foods to choose from
+    for (const at of mixed([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).filter(i => !items.some(p => p.at === i))) if (items.length < FEW && spare.length) put(spare.shift(), at, true);
+    // the narrator goes through the list. What the child leaves out is asked for again at the end
+    const q = left.find(o => !asked.has(o)) || left[0]; asked.add(q);
+    let miss = 0, open = true; want.pic = q.pic; const ask = () => { S.strip.next(list.indexOf(q)); S.ask(q.find); };
+    if (n) ask(); else hello.then(() => S.wait(.2)).then(() => { if (open && !miss) ask(); }); S.wait(n ? 4.2 : 12).then(() => { if (open) show(true); });
     const wrong = p => {
       miss++; Sound.sfx('miss'); pal.act('no'); S.noise(pal, 'oops', .7); S.slideHome(p); show(true); const mine = miss;
-      S.say(p.food.no).then(() => { if (open && mine === miss) { S.ask(q.find); S.idle = -4; } }); if (miss > 1) { q.p.glowTo = .6; q.p.wobble(.8); const c = q.p.mid(); S.wait(.9).then(() => { if (open) { pal.act('point', { dir: c.x < pal.x ? -1 : 1 }); pal.look(c.x, c.y); } }); }
+      S.say(p.food.no).then(() => { if (open && mine === miss) { ask(); S.idle = -4; } }); if (miss > 1) { q.p.glowTo = .6; q.p.wobble(.8); const c = q.p.mid(); S.wait(.9).then(() => { if (open) { pal.act('point', { dir: c.x < pal.x ? -1 : 1 }); pal.look(c.x, c.y); } }); }
     };
-    const got = S.dragTo([...items], { hint: q.p, to: { x: 400, y: 672, rx: 206, ry: 118 }, let: (p, inn) => { if (!inn) return ''; if (p === q.p) return 'done'; wrong(p); return 'stay'; } }); S.idle = -4.5; await got;
-    // the right one: in it goes
-    const p = q.p, a = p.art, s = p.home.s * Math.min(.76, 120 / (a.w * p.home.s)), up = a.ay * s; open = false; show(false); items.splice(items.indexOf(p), 1); p.glowTo = 0; Sound.sfx('pop', { rate: 1 + n * .05 }); S.stars(p.mid().x, p.mid().y, 8); S.layer(p, 14); S.say(q.got);
-    await S.arc(p, 400 + [-100, 96, -40, 44, -78, 78, 0][n], 670 + Math.min(20, 90 - up * .3), .42, 70, { s, r: [-.16, .14, .06, -.08, .2, -.2, .04][n] }); Sound.sfx('basket', { rate: 1 + n * .03 }); back.squish(2.4); front.squish(2.4); S.react(n % 2 ? pal : rumi, pick(['happy', 'giggle', 'happy']), { vol: .7 }); await S.wait(.6);
+    const got = S.dragTo([...items], { hint: q.p, to: { x: 400, y: 672, rx: 206, ry: 118 }, calm: () => 1.2, let: (p, inn) => { if (!inn) return ''; if (left.some(o => o.p === p)) return 'done'; wrong(p); return 'stay'; } }); S.idle = -4.5;
+    // it is on the list: in it goes
+    const p = await got, f = left.find(o => o.p === p), a = p.art, s = p.home.s * Math.min(.76, 120 / (a.w * p.home.s)), up = a.ay * s; open = false; show(false); q.p.glowTo = 0; left.splice(left.indexOf(f), 1); items.splice(items.indexOf(p), 1); p.glowTo = 0; S.strip.tick(list.indexOf(f)); Sound.sfx('pop', { rate: 1 + n * .05 }); S.stars(p.mid().x, p.mid().y, 8); S.layer(p, 14); const said = S.say(f.got);
+    await S.arc(p, 400 + [-100, 96, -40, 44, -78, 78, 0][n], 670 + Math.min(20, 90 - up * .3), .42, 70, { s, r: [-.16, .14, .06, -.08, .2, -.2, .04][n] }); Sound.sfx('basket', { rate: 1 + n * .03 }); back.squish(2.4); front.squish(2.4); S.react(n % 2 ? pal : rumi, pick(['happy', 'giggle', 'happy']), { vol: .7 }); await S.wait(.6); await Promise.race([said, S.wait(.9)]);
   }
-  S.strip.next(list.length); S.react(pal, 'happy'); S.react(rumi, 'happy', { quiet: true }); Sound.sfx('success'); S.stars(400, 600, 18); await S.say('gathered'); for (const q of extra) if (q.pic.startsWith('pan_')) { delete ART[q.pic]; delete loading[q.pic]; }
+  S.strip.next(-1); S.react(pal, 'happy'); S.react(rumi, 'happy', { quiet: true }); Sound.sfx('success'); S.stars(400, 600, 18); await S.say('gathered'); for (const q of extra) if (q.pic.startsWith('pan_')) { delete ART[q.pic]; delete loading[q.pic]; }
 }
 
 // rice balls: the two other fillings stand on the shelf as well

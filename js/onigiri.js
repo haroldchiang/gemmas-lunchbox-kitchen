@@ -22,14 +22,16 @@ const onigiri = (g, x, y, f, s, bites = 0) => g.drawImage(oniPicture(f, bites), 
 
 // ---- the row of little pictures that shows how far the cooking has got
 class Strip {
-  constructor(pics) { this.pics = pics; this.at = 0; this.done = 0; this.pop = 0; }
+  // the steps of a recipe, one after another; or, as a list, things that are ticked off in any order
+  constructor(pics, list = false) { this.pics = pics; this.at = 0; this.pop = 0; this.list = list; this.got = new Set(); }
   next(i) { this.at = i; this.pop = 1; }
+  tick(i) { this.got.add(i); if (this.at === i) this.at = -1; }
   draw(g) {
     const n = this.pics.length, room = View.vw - 2 * (92 / View.S) - 16, d = Math.min(62, room / n), x0 = 400 - d * n / 2, y = View.T + Math.min(50, d * .5 + 16); this.pop = Math.max(0, this.pop - .03);
     g.save(); g.fillStyle = 'rgba(255,250,238,.88)'; g.strokeStyle = 'rgba(150,100,50,.4)'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x0 - 9, y - d * .5 - 5, d * n + 18, d + 10, d * .55); g.fill(); g.stroke();
     this.pics.forEach((p, i) => {
       const x = x0 + d * (i + .5), now = i === this.at, a = ART[p]; if (!a) return; if (now) { g.fillStyle = '#ffd35c'; g.beginPath(); g.arc(x, y, d * (.47 + this.pop * .16), 0, TAU); g.fill(); }
-      const s = d * .7 / Math.max(a.w, a.h) * (now ? 1.08 + this.pop * .3 : 1); g.globalAlpha = i > this.at ? .5 : 1; g.drawImage(a.img, x - a.w * s / 2, y - a.h * s / 2, a.w * s, a.h * s); g.globalAlpha = 1; if (i < this.at) star(g, x + d * .28, y + d * .28, d / 190);
+      const s = d * (this.list ? .78 : .7) / Math.max(a.w, a.h) * (now ? 1.08 + this.pop * .3 : 1), done = this.list ? this.got.has(i) : i < this.at; g.globalAlpha = this.list ? done ? .55 : 1 : i > this.at ? .5 : 1; g.drawImage(a.img, x - a.w * s / 2, y - a.h * s / 2, a.w * s, a.h * s); g.globalAlpha = 1; if (done) star(g, x + d * .28, y + d * .28, d / 190);
     }); g.restore();
   }
 }

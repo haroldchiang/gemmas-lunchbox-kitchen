@@ -91,9 +91,10 @@ class Scene {
   stroke(o) { return new Promise(ok => { this.w = Object.assign({ kind: 'stroke', way: 'any', zone: { x: 400, y: 600, rx: 210, ry: 110 }, need: 1200, got: 0, snd: 0, gap: 170, ok, x: o.zone ? o.zone.x : 400, y: o.zone ? o.zone.y : 600, on: null, down: false }, o); this.idle = 0; }); }
   // Dragging: the child moves one of the things to a place and lets go. A miss slides home, and each miss makes the place a little more forgiving.
   // o.to is { x, y, rx, ry }, or a function that gives the place for each thing. o.over(thing, inside, dt) runs while it is held; o.let(thing, inside) decides what happens when it is let go.
+  // o.calm(thing) gives the seconds after which a thing that is held still over the place goes in by itself; 0 is never.
   dragTo(list, o) {
     list = [].concat(list); for (const q of list) if (!q.home) q.home = { x: q.x, y: q.y, s: q.s, r: q.r, z: q.z };
-    return new Promise(ok => { this.w = { kind: 'drag', list, ok, hint: o.hint || list[0], to: typeof o.to === 'function' ? o.to : () => o.to, ghost: o.ghost, over: o.over, let: o.let, hands: o.hands, mark: o.mark !== false, held: null, miss: 0, vx: 0, vy: 0 }; this.idle = 0; });
+    return new Promise(ok => { this.w = { kind: 'drag', list, ok, hint: o.hint || list[0], to: typeof o.to === 'function' ? o.to : () => o.to, ghost: o.ghost, over: o.over, let: o.let, calm: o.calm, hands: o.hands, mark: o.mark !== false, held: null, miss: 0, vx: 0, vy: 0 }; this.idle = 0; });
   }
   hold(id, q, x, y) {
     const w = this.w, f = this.touch.get(id); if (f) f.w = null; this.tw = this.tw.filter(t => { if (t.o !== q || !t.keys.some(k => 'xyrs'.includes(k))) return true; t.ok(); return false; }); q.fly = null; q.lag = (q.lag || 0) + 1; const c = q.mid(), up = Math.min(56, (q.box().y1 - q.box().y0) * .3); w.held = q; w.id = id; w.far = 0; w.x0 = x; w.y0 = y; w.dx = q.x - c.x; w.dy = q.y - c.y - up; w.gx = q.x - x; w.gy = q.y - y; w.k = 0; w.x = w.px = x; w.y = w.py = y; w.vx = w.vy = 0;
@@ -177,7 +178,7 @@ class Scene {
     for (const m of [...this.tm]) { if (m.dead) { this.tm.splice(this.tm.indexOf(m), 1); continue; } if (m.rep) { m.t += dt; if (m.t >= m.sec) { m.t -= m.sec; m.fn(); } } else if ((m.t -= dt) <= 0) { this.tm.splice(this.tm.indexOf(m), 1); m.ok(); } }
     for (const o of [...this.items]) { if (o.fly) o.fly(); o.update(dt); }
     for (const p of this.fx) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; } this.fx = this.fx.filter(p => p.t < p.life);
-    { const w = this.w, q = w && w.kind === 'drag' && w.held; if (q) { const f = Math.min(1, dt * 14); w.vx += ((w.x - w.px) / dt - w.vx) * f; w.vy += ((w.y - w.py) / dt - w.vy) * f; w.px = w.x; w.py = w.y; w.k = Math.min(1, w.k + dt * 9); const e = w.k, tx = w.x + w.gx * (1 - e) + w.dx * e, ty = w.y + w.gy * (1 - e) + w.dy * e; q.x += (tx - q.x) * Math.min(1, dt * 34); q.y += (ty - q.y) * Math.min(1, dt * 34); if (w.over) w.over(q, this.inside(q), dt); } }
+    { const w = this.w, q = w && w.kind === 'drag' && w.held; if (q) { const f = Math.min(1, dt * 14); w.vx += ((w.x - w.px) / dt - w.vx) * f; w.vy += ((w.y - w.py) / dt - w.vy) * f; w.px = w.x; w.py = w.y; w.k = Math.min(1, w.k + dt * 9); const e = w.k, tx = w.x + w.gx * (1 - e) + w.dx * e, ty = w.y + w.gy * (1 - e) + w.dy * e; q.x += (tx - q.x) * Math.min(1, dt * 34); q.y += (ty - q.y) * Math.min(1, dt * 34); if (w.over) w.over(q, this.inside(q), dt); if (w.calm && w.held === q) { const c = w.calm(q); q.still = c && w.far > 30 && Math.hypot(w.vx, w.vy) < 130 && this.inside(q) ? (q.still || 0) + dt : 0; if (q.still > c) { q.still = 0; this.letGo(); } } } }
     if (this.tick) this.tick(dt); this.help(dt);
   }
   // After a pause a hand shows the move, and then the narrator says it again.
