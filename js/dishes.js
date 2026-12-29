@@ -67,7 +67,7 @@ function dressUp(s, order) {
   for (const n of all) {
     const usual = ART[n].usual || ART[n], other = T ? null : ART[(s.swap[order.join('')] || {})[n]]; if (!T) { ART[n] = other ? Object.assign(new Picture(other.img, other), { usual }) : usual; continue; }
     const q = T.shown[n], R = usual.img.width / usual.w, c = canvas(usual.img.width, usual.img.height), g = c.getContext('2d'); g.scale(R, R); g.translate(usual.ax, usual.ay); if (q.on) ART[q.on].draw(g, 0, 0); g.translate(q.x, q.y); g.scale(q.s, q.s); g.translate(0, -T.foot);
-    layers(g, s.stages[0]); let y = T.y; for (const i of order) { ART[s.items[i].pic].draw(g, s.items[i].to[0], y); y -= T.up[i]; } ART[T.lid].draw(g, 0, y); ART[n] = Object.assign(new Picture(c, usual), { usual });
+    layers(g, s.stages[0]); let y = T.y; order.forEach((i, n) => { ART[s.items[i].pic].draw(g, s.items[i].to[0], y + lower(T, i, n > order.length - 2)); y -= T.up[i]; }); ART[T.lid].draw(g, 0, y); ART[n] = Object.assign(new Picture(c, usual), { usual });
   }
 }
 const stepPicture = (s, i) => { const c = canvas(260, 190), g = c.getContext('2d'); g.translate(130, 88); g.scale(.36, .36); if (ART[s.station]) ART[s.station].draw(g, 0, 0); layers(g, s.stages[s.stages.length - 1]); for (const it of s.items || []) if (it.to) { g.save(); g.translate(...it.to); ART[it.becomes || it.pic].draw(g, 0, 0, it.s || 1); g.restore(); } ART['step_' + i] = new Picture(c, { w: 260, h: 190 }); return 'step_' + i; };
@@ -136,45 +136,26 @@ const teach = (S, K, id) => { if (K.told[id] || !S.w || S.w.held || S.w.down) re
 // a plain white shape of a picture, to show where a thing belongs
 const shapes = {}; function shapeOf(n) { if (shapes[n] && shapes[n].of === ART[n]) return shapes[n]; const a = ART[n], c = canvas(Math.ceil(a.w), Math.ceil(a.h)), g = c.getContext('2d'); a.draw(g, a.ax, a.ay); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fffdf2'; g.fillRect(0, 0, a.w, a.h); c.of = a; return shapes[n] = c; }
 
-// ---- pouring to the mark. The jug tips for as long as the finger holds it over the pan, and a measuring glass fills up. Let go when it reaches the star.
-// The glass fills more slowly in the green part, and more slowly after each spill. After the third spill Rumi pours.
+// ---- pouring and measuring. One move is enough: the child slides the jug over the pan, and there it pours by itself, whether the finger lifts or not.
+// With the main liquid of a step a measuring glass stands beside the pan. It fills up to the star, and at the star the jug stops.
 const MEASURE = ['kettle', 'milk', 'stock', 'kaya_toast_coconut', 'butter_chicken_cream', 'tamagoyaki_dashi', 'mapo_cornflour', 'lasagne_white_bowl', 'oil', 'soy_sauce'];
-const GOOD = [.5, 1.04], FULL = 1.17, FLOW = [[.27, .15], [.23, .13], [.2, .11]];
+const MARK = .8, POUR = .85, pours = p => !p.q.to && (HOW[p.pic] || [])[0] === 'pour';
 function glassPaint(g, p) {
-  const W = 46, H = 172, top = -H / 2, y = v => H / 2 - 12 - v / 1.2 * (H - 26), w = v => W * (.8 + .2 * v / 1.2), v = p.v, c = p.c, lit = v >= GOOD[0] && v <= FULL; g.save(); g.fillStyle = 'rgba(60,34,16,.24)'; g.beginPath(); g.ellipse(6, H / 2 + 2, W * 1.15, 13, 0, 0, TAU); g.fill();
+  const W = 46, H = 172, top = -H / 2, y = v => H / 2 - 12 - v / 1.2 * (H - 26), w = v => W * (.8 + .2 * v / 1.2), v = p.v, c = p.c, lit = v > MARK - .005; g.save(); g.fillStyle = 'rgba(60,34,16,.24)'; g.beginPath(); g.ellipse(6, H / 2 + 2, W * 1.15, 13, 0, 0, TAU); g.fill();
   g.strokeStyle = 'rgba(214,238,246,.9)'; g.lineWidth = 11; g.beginPath(); g.moveTo(W * .9, -46); g.bezierCurveTo(W * 2, -50, W * 1.9, 46, W * .84, 40); g.stroke(); g.strokeStyle = 'rgba(120,160,176,.55)'; g.lineWidth = 2; g.stroke();
   const jug = () => { g.beginPath(); g.moveTo(-W - 9, top - 5); g.quadraticCurveTo(-W, top + 6, -W, top + 14); g.lineTo(-W * .8, H / 2 - 12); g.quadraticCurveTo(-W * .8, H / 2, -W * .62, H / 2); g.lineTo(W * .62, H / 2); g.quadraticCurveTo(W * .8, H / 2, W * .8, H / 2 - 12); g.lineTo(W, top); g.closePath(); };
-  jug(); g.fillStyle = 'rgba(232,247,252,.62)'; g.fill(); g.save(); jug(); g.clip(); g.fillStyle = lit ? 'rgba(126,214,88,.6)' : 'rgba(150,214,120,.38)'; g.fillRect(-W * 1.2, y(GOOD[1]), W * 2.4, y(GOOD[0]) - y(GOOD[1]));
-  if (v > .01) { const q = g.createLinearGradient(-W, 0, W, 0); q.addColorStop(0, rgba([...mixC(c, [255, 255, 255], .28), .93])); q.addColorStop(.5, rgba([...c, .95])); q.addColorStop(1, rgba([...c.map(u => u * .8), .95])); g.fillStyle = q; g.fillRect(-W * 1.2, y(v), W * 2.4, H); g.fillStyle = rgba([...mixC(c, [255, 255, 255], .4), .98]); g.beginPath(); g.ellipse(0, y(v), w(v), 8, 0, 0, TAU); g.fill(); } g.restore();
-  g.strokeStyle = 'rgba(110,150,168,.9)'; g.lineWidth = 3; jug(); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(-W * .72, top + 24); g.lineTo(-W * .62, H / 2 - 30); g.stroke(); g.strokeStyle = 'rgba(70,100,120,.7)'; g.lineWidth = 3; for (let i = 1; i <= 5; i++) { const yy = y(i * .2); g.beginPath(); g.moveTo(W * .3, yy); g.lineTo(W * .72, yy); g.stroke(); }
-  const t = p.t, k = lit ? 1.2 + Math.sin(t * 10) * .14 : .92; g.save(); g.translate(-W - 14, y(.8)); if (lit) { g.globalAlpha = .9; g.drawImage(glow, -56, -56, 112, 112); g.globalAlpha = 1; } star(g, 0, 0, .66 * k, !lit); g.restore(); g.restore();
+  jug(); g.fillStyle = 'rgba(232,247,252,.62)'; g.fill(); g.save(); jug(); g.clip();
+  if (v > .01) { const q = g.createLinearGradient(-W, 0, W, 0); q.addColorStop(0, rgba([...mixC(c, [255, 255, 255], .28), .93])); q.addColorStop(.5, rgba([...c, .95])); q.addColorStop(1, rgba([...c.map(u => u * .8), .95])); g.fillStyle = q; g.fillRect(-W * 1.2, y(v), W * 2.4, H); g.fillStyle = rgba([...mixC(c, [255, 255, 255], .4), .98]); g.beginPath(); g.ellipse(0, y(v), w(v), 8, 0, 0, TAU); g.fill(); }
+  // the mark: a golden line round the glass, at the height of the star
+  for (const [wide, tone] of [[9, 'rgba(120,66,14,.5)'], [5, lit ? '#fff0a0' : '#ffc93c']]) { g.strokeStyle = tone; g.lineWidth = wide; g.beginPath(); g.ellipse(0, y(MARK), w(MARK), 8, 0, 0, Math.PI); g.stroke(); } g.restore();
+  g.strokeStyle = 'rgba(110,150,168,.9)'; g.lineWidth = 3; jug(); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(-W * .72, top + 24); g.lineTo(-W * .62, H / 2 - 30); g.stroke(); g.strokeStyle = 'rgba(70,100,120,.7)'; g.lineWidth = 3; for (let i = 1; i <= 5; i++) { if (i === 4) continue; const yy = y(i * .2); g.beginPath(); g.moveTo(W * .3, yy); g.lineTo(W * .72, yy); g.stroke(); }
+  const k = lit ? 1.2 + Math.sin(p.t * 10) * .14 : .92; g.save(); g.translate(-W - 14, y(MARK)); if (lit) { g.globalAlpha *= .9; g.drawImage(glow, -56, -56, 112, 112); g.globalAlpha /= .9; } star(g, 0, 0, .66 * k, !lit); g.restore(); g.restore();
 }
-function measured(K, s, p, z) {
-  const { S, food, pal, rumi } = K, how = HOW[p.pic] || ['pour', '#d5ecf5'], c = hex(how[1]), side = p.side, a = p.art, top = a.ay * p.s, tilt = side * -1.95, mx = 400 + side * 26, my = 462, px = mx - Math.sin(tilt) * top, py = my + Math.cos(tilt) * top, hx = 400 + side * 150, hy = 470; let glass = null, stream = null, on = false, v = 0, miss = 0, tries = 0, lit = false, from = 0, at = 0, begun = false;
-  const jet = want => { if (want === on) return; on = want; if (on) { stream = stream || waterStream(S, mx, my + 4, 124, 39, { c, thick: p.pic !== 'kettle', wide: /sauce|mirin|sake|oil|vinegar|ghee/.test(p.pic) ? 9 : 14 }); flow(S, stream, true); Sound.sfx('pour', { vol: .8, gap: .4 }); Sound.loop('pour_loop', true, .5); } else { flow(S, stream, false); Sound.loop('pour_loop', false); } };
-  const level = x => { v = x; if (glass) glass.v = x; food.at = from + (at - from) * Math.min(1, v / .8); };
-  const spill = () => { jet(false); miss++; Sound.sfx('miss'); Sound.sfx('splash'); S.react(pal, 'oops'); if (miss < 3) S.say('pour_much'); for (let i = 0; i < 16; i++) S.puff(null, glass.x + rand(-40, 40), glass.y - 90, { dot: rgba([...c, 1]), vx: rand(-130, 130), vy: rand(-210, -60), g: 760, s: rand(1.4, 2.8), life: .6, z: 46 }); p.home = { ...p.home, x: hx, y: hy, r: 0, z: 40 }; if (S.w) { S.w.held = null; S.w.list = [p]; S.w.hint = p; S.idle = 0; } p.tip = 0; S.to(p, { x: hx, y: hy, r: 0, s: p.home.s }, .3); lit = false; const q = { v }; S.to(q, { v: 0 }, .5); const drain = S.every(.02, () => { level(q.v); if (q.v <= .001) drain.stop(); }); if (miss > 2) rescue(); };
-  const star = () => { lit = true; Sound.sfx('ding', { vary: 0 }); glass.squish(1.4); S.stars(glass.x - 40, glass.y - 30, 6); };
-  // Rumi takes the jug, pours up to the star and stops
-  const rescue = async () => {
-    const w = S.w; if (w) { w.list = []; w.quiet = true; } S.line = null; Sound.ready(['help_done']); rumi.act('nod'); S.noise(rumi, 'happy', .7); S.say('help_pour'); await S.wait(.9);
-    const arm = armFor(S, rumi, p, [0, -a.ay * .52]), q = { v: 0 }; await S.wait(.4); await S.to(p, { x: px, y: py, r: tilt }, .6, Ease.io); jet(true); const run = S.every(.02, () => { level(q.v); if (q.v >= GOOD[0] && !lit) star(); }); await S.to(q, { v: .8 }, 3.1, t => t); run.stop(); level(.8); jet(false);
-    await S.to(p, { x: hx, y: hy, r: 0 }, .45, Ease.io); await S.say('help_done'); S.drop(arm); rumi.hidePaw = 0; S.noise(rumi, 'happy', .7); if (S.w === w) S.answer(p);
-  };
-  return {
-    over(q, inn, dt, aim) {
-      if (!begun && inn) { begun = true; [from, at] = aim(); } if (!glass && inn) { glass = S.add(new Prop(null, 400 - side * (View.wide ? 292 : 250), 392, { z: 25, s: .2, a: 0, v: 0, c, w: 120, h: 180, paint: glassPaint })); S.to(glass, { s: 1, a: 1 }, .3, Ease.back); }
-      const w = S.w, near = inn || (on && Math.hypot((w.x - z.x) / (z.rx * 1.8), (w.y - z.y) / (z.ry * 2.6)) < 1); q.tip = clamp((q.tip || 0) + (near ? dt : -dt) * 6, 0, 1); const e = Ease.io(q.tip); q.x += (px - q.x) * e; q.y += (py - q.y) * e; q.r = tilt * e; if (q.tip < .8) { jet(false); return; }
-      if (!near) { jet(false); return; } if (!on && !K.told.pour_first) { K.told.pour_first = true; S.say('pour_first'); } jet(true); const rate = FLOW[Math.min(miss, 2)][v < GOOD[0] ? 0 : 1]; level(v + dt * rate); if (Math.random() < .3) S.steam(400, 520, 60, .3); if (v >= GOOD[0] && !lit) star();
-      if (v >= FULL) spill();
-    },
-    let(inn) {
-      jet(false); if (v < .03) { if (begun) level(0); begun = false; return 'home'; } p.home = { ...p.home, x: hx, y: hy, r: 0, z: 40 }; if (v >= GOOD[0]) return 'done'; tries++; S.to(p, { x: hx, y: hy, r: 0 }, .25); p.tip = 0; S.w.list = [p]; S.w.hint = p; S.idle = 3; S.say('pour_more'); return 'stay';
-    },
-    async end() { jet(false); food.at = at; p.glowTo = 0; Sound.sfx('sparkle', { vol: .7 }); food.squish(1.6); S.stars(glass.x, glass.y - 40, 8); const g = glass, w = stream; S.to(p, { x: 400 + side * 900, y: 480, r: 0 }, .5, Ease.in).then(() => S.drop(p)); S.wait(.7).then(() => S.to(g, { a: 0, s: .6 }, .3)).then(() => S.drop(g)); S.wait(.3).then(() => S.drop(w)); await S.wait(.55); },
-  };
-}
+const measuringGlass = (S, side, c) => { const q = S.add(new Prop(null, 400 - side * (View.wide ? 292 : 250), 392, { z: 25, s: .2, a: 0, v: 0, c, w: 120, h: 180, paint: glassPaint })); S.to(q, { s: 1, a: 1 }, .25, Ease.back); return q; };
+async function fillGlass(S, q) { await S.to(q, { v: MARK }, POUR, t => t); Sound.sfx('ding', { vary: 0 }); q.squish(1.6); S.stars(q.x - 40, q.y - 30, 7); S.wait(.7).then(() => S.to(q, { a: 0, s: .6 }, .3)).then(() => S.drop(q)); }
 
+// thin things on a burger, such as gherkins, lie a little lower when something else covers them, so that they still show at the front
+const lower = (T, i, last) => last ? 0 : (T.low || {})[i] || 0;
 async function playStep(K, s, next) {
   const { S, rumi, pal } = K, [rx, ry] = ROOM[s.station] || [230, 118], hot = HOT.test(s.station), stages = (s.stages.length ? s.stages : [[]]).map(q => relook(K, q)), m = stages.length - 1;
   // ---- bring out the right pot, pan or board. If the food is still in it, the cooking simply goes on.
@@ -225,15 +206,15 @@ async function playStep(K, s, next) {
     const aim = p => { if (!s.looks) return [k / items.length * m, (k + 1) / items.length * m]; food.stages = [look, lookOf(s, [...inn, p.i])]; food.at = 0; return [0, 1]; };
     // too early for this one: it slides back, the narrator says why, and the ones that can go in now light up
     const notYet = p => { Sound.sfx('miss', { vol: .6 }); rumi.act('no', { sec: 1.4 }); S.noise(pal, 'oops', .5); S.slideHome(p); p.glowTo = 0; S.say(line(s.id, 'not' + p.i)); const now = left.filter(ready); for (const q of left) q.glowTo = now.includes(q) ? .6 : 0; now[0].wobble(.8); if (S.w) S.w.hint = now[0]; S.idle = -2; };
-    const left = [...items], main = MEASURE.map(n => items.find(p => p.pic === n)).find(Boolean), glass = main && measured(K, s, main, zone(main)); if (s.after) Sound.ready(Object.keys(s.after).map(i => line(s.id, 'not' + i)));
-    const height = () => { let y = s.tower.y; for (const i of inn) y -= s.tower.up[i]; for (const p of left) p.q = { ...p.q, to: [s.items[p.i].to[0], y] }; }; if (s.tower) height();
+    const left = [...items], main = MEASURE.map(n => items.find(p => p.pic === n)).find(Boolean); if (main) main.measured = true; if (s.after) Sound.ready(Object.keys(s.after).map(i => line(s.id, 'not' + i)));
+    const height = () => { let y = s.tower.y; for (const i of inn) y -= s.tower.up[i]; for (const p of left) p.q = { ...p.q, to: [s.items[p.i].to[0], y + lower(s.tower, p.i, left.length < 2)] }; }; if (s.tower) height();
     await S.wait(.35); S.ask(say).then(() => { if (!begun) teach(S, K, 'drag_first'); });
     while (left.length) {
-      const got = await S.dragTo(left, { to: zone, hint: left.find(ready), ghost, over: (p, over, dt) => { begun = true; if (p === main && ready(p)) glass.over(p, over, dt, () => aim(p)); }, calm: p => !ready(p) ? .5 : p === main ? 0 : 1, let: (p, over) => { if (!ready(p)) { if (!over) return 'home'; notYet(p); return 'stay'; } return p === main ? glass.let(over) : over ? 'done' : 'home'; } });
-      left.splice(left.indexOf(got), 1); S.say(line(s.id, 'i' + got.i)); if (got === main) await glass.end(); else { const [from, to] = aim(got); food.at = from; await putIn(K, s, got, to, k + 1); }
+      const got = await S.dragTo(left, { to: zone, hint: left.find(ready), ghost, over: (p, over, dt) => { begun = true; p.there = over && S.w.far > 30 && pours(p) && ready(p) ? (p.there || 0) + dt : 0; if (p.there > .1) S.letGo(); }, calm: p => ready(p) ? 1 : .5, let: (p, over) => { if (!over || ready(p)) return over ? 'done' : 'home'; notYet(p); return 'stay'; } });
+      left.splice(left.indexOf(got), 1); S.say(line(s.id, 'i' + got.i)); const [from, to] = aim(got); food.at = from; await putIn(K, s, got, to, k + 1);
       k++; inn.push(got.i); if (s.looks) look = food.stages[1]; if (s.tower) height(); if (hot) cook(true, .36); S.line = say; if (left.length && k === 1) cheer({ vol: .5 });
     }
-    const std = q => [].concat(q ?? []); if (s.looks) K.look = { std: std(s.stages[s.stages.length - 1]), now: std(look) }; if (s.tower) { let y = s.tower.y; const put = (q, y) => ({ pic: q.pic, s: 1, x: q.to[0], y }), b = std(s.stages[0]); K.look = { std: [...b, ...s.items.map(q => put(q, q.to[1]))], now: [...b, ...inn.map(i => { const e = put(s.items[i], y); y -= s.tower.up[i]; return e; })] }; }
+    const std = q => [].concat(q ?? []); if (s.looks) K.look = { std: std(s.stages[s.stages.length - 1]), now: std(look) }; if (s.tower) { let y = s.tower.y; const put = (q, y) => ({ pic: q.pic, s: 1, x: q.to[0], y }), b = std(s.stages[0]); K.look = { std: [...b, ...s.items.map(q => put(q, q.to[1]))], now: [...b, ...inn.map((i, n) => { const e = put(s.items[i], y + lower(s.tower, i, n > inn.length - 2)); y -= s.tower.up[i]; return e; })] }; }
     if (s.tower || s.swap) dressUp(s, inn); K.end = s.ends && s.ends[inn.join('')] ? line(s.id, 'done' + inn.join('')) : null;
     food.at = s.looks ? 1 : m;
   } else {
@@ -291,8 +272,8 @@ async function putIn(K, s, p, at, k) {
     Sound.sfx(sound); if (sound !== 'plop') Sound.sfx('plop', { vol: .6 }); food.squish(2.4); st.squish(1); if (/pot|bigbowl|hotpot|bowl/.test(s.station)) for (let i = 0; i < 8; i++) S.puff('fx_drop', 400 + e.x + rand(-40, 40), 590 + e.y, { vx: rand(-110, 110), vy: rand(-200, -90), g: 680, life: .55, s: rand(.22, .42), z: 41 }); await S.to(food, { at }, .35); return;
   }
   // tip it over the middle: the opening of the bottle, jug or bowl ends up above the food
-  const a = p.art, top = a.ay * p.s, r = side * -(how[0] === 'pour' ? 1.95 : 1.75), mx = 400 + side * 26, my = 462, x = mx - Math.sin(r) * top, y = my + Math.cos(r) * top; await S.arc(p, x, y, .5, 60, { r }); const c = hex(how[1]);
-  if (how[0] === 'pour') { const w = waterStream(S, mx, my + 4, 124, 39, { c, thick: p.pic !== 'kettle', wide: /sauce|mirin|sake|oil|vinegar|ghee/.test(p.pic) ? 9 : p.pic === 'kettle' ? 11 : 15 }); if (k > 1 || sound !== 'pour') Sound.sfx('pour', { vol: .8 }); Sound.sfx(sound, { vol: .8 }); flow(S, w, true); S.to(food, { at }, .95); S.to(p, { r: r + side * -.2 }, .8); await S.wait(.95); await flow(S, w, false); S.drop(w); }
+  const a = p.art, top = a.ay * p.s, r = side * -(how[0] === 'pour' ? 1.95 : 1.75), mx = 400 + side * 26, my = 462, x = mx - Math.sin(r) * top, y = my + Math.cos(r) * top, c = hex(how[1]), wet = how[0] === 'pour', glass = p.measured && measuringGlass(S, side, c); await S.arc(p, x, y, wet ? .34 : .5, wet ? 30 : 60, { r });
+  if (wet) { const w = waterStream(S, mx, my + 4, 124, 39, { c, thick: p.pic !== 'kettle', wide: /sauce|mirin|sake|oil|vinegar|ghee/.test(p.pic) ? 9 : p.pic === 'kettle' ? 11 : 15 }); if (k > 1 || sound !== 'pour') Sound.sfx('pour', { vol: .8 }); Sound.sfx(sound, { vol: .8 }); flow(S, w, true); S.to(food, { at }, POUR); S.to(p, { r: r + side * -.2 }, POUR); await (glass ? fillGlass(S, glass) : S.wait(POUR)); flow(S, w, false).then(() => S.drop(w)); }
   else { const leafy = /coriander|basil/.test(p.pic), big = /cubes|curds|bowl|noodles|mushrooms|pasta|dry|butter|mozzarella|base|jelly|scoop/.test(p.pic), num = big ? 22 : 40; Sound.sfx(sound); for (let i = 0; i < num; i++) S.wait(i * .75 / num).then(() => S.puff(null, mx + rand(-34, 34), my + rand(-6, 8), { dot: rgba([...c.map(v => clamp(v + rand(-16, 12), 0, 255)), 1]), vx: rand(-46, 46), vy: rand(40, 120), g: 620, s: big ? rand(2, 3.4) : leafy ? rand(1.4, 2.2) : rand(.7, 1.4), long: leafy ? 1.7 : 1, r: rand(0, 3), life: rand(.4, .5), z: 39 })); S.wait(.3).then(() => Sound.sfx(sound === 'sprinkle' ? 'sprinkle' : 'plop', { vol: .6 })); S.to(p, { y: y - 14 }, .12).then(() => S.to(p, { y }, .12)); S.wait(.38).then(() => S.to(p, { y: y - 14 }, .1).then(() => S.to(p, { y }, .1))); S.wait(.3).then(() => S.to(food, { at }, .6)); await S.wait(.95); }
   food.squish(1.6); S.to(p, { x: 400 + side * 900, y: 520, r: 0 }, .5, Ease.in).then(() => S.drop(p)); await S.wait(.2);
 }
