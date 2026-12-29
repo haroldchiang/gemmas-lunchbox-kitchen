@@ -1,6 +1,7 @@
 // The version of the game. Raise it by 0.1 with every update of the page. The title screen, the grown-ups' corner and the download read it from here.
-window.GAME_VERSION = '1.4';
+window.GAME_VERSION = '1.5';
 window.GAME_NEWS = [
+  { v: '1.5', text: 'Cutting looks like real cutting. The whole edge of the knife goes through the food, and the knife slides forward while it sinks. Rumi holds the food with the other paw. The dough scraper cuts with its whole edge too.' },
   { v: '1.4', text: 'Easier for little fingers: every target is larger, short strokes add up, and a cut goes on from where the finger stopped. There is more time when the clock rings and when a jug pours. After the third miss Rumi helps and finishes the step.' },
   { v: '1.3', text: 'The pizza stays cut on the table, and a slice goes with every friend. Spring rolls are served in halves, as they were cut. On an iPad the game can be opened from an icon of its own.' },
   { v: '1.2', text: 'Cutting in 31 dishes: the finger follows the dotted line, and the blade goes along with it. New tools: scissors, a pizza wheel, a dough scraper and a cheese grater. Paws are washed after raw meat.' },

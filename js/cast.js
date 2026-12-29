@@ -169,7 +169,7 @@ class Actor {
     const c = CAST[this.id], hop = this.hopT > 0 ? Math.sin((1 - this.hopT) * Math.PI) * this.hopH : 0;
     if (['head', 'body', 'arm', 'paw', 'tail', 'eye'].some(n => !ART[this.id + '_' + n])) return;                                          // still loading
     const w = MANNERS[this.id] || {}, br = Math.sin(this.t * (w.breath || 2.1)) * .011 - this.jelly, sq = this.squash - this.tall, k = this.k;
-    let aL = this.hidePaw === -1 ? .14 : this.armL, aR = this.hidePaw === 1 ? .14 : this.armR;      // the arm that holds a tool is drawn by the kitchen
+    const busy = m => this.hidePaw === m || this.hidePaw === 2; let aL = busy(-1) ? .14 : this.armL, aR = busy(1) ? .14 : this.armR;      // the arm that holds a tool is drawn by the kitchen
     if (this.waveT > 0) aR = 2.45 + Math.sin(this.t * 13) * .28;
     g.save(); g.globalAlpha *= this.alpha; g.translate(this.x, this.y); g.scale(this.flip ? -k : k, k);
     if (!Shade.actor(g, this, hop) && !this.noShadow) { g.fillStyle = 'rgba(60,34,16,.2)'; g.beginPath(); g.ellipse(0, -4, 176 - hop * .5, 24, 0, 0, TAU); g.fill(); }

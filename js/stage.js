@@ -196,7 +196,7 @@ class Scene {
     for (const o of this.items) {
       upTo(o.z); if (!o.counter) { o.draw(g); continue; }
       g.save(); g.beginPath(); g.rect(L - 60, T - 200, vw + 120, 452 - T + 200); g.clip(); o.draw(g); g.restore();                      // a friend who stands behind the worktop
-      const paw = ART[o.id + '_paw']; for (const m of [-1, 1]) { const arm = m < 0 ? o.armL : o.armR; if (o.alpha > .5 && Math.abs(arm - .14) < .5 && !o.noPaws && o.hidePaw !== m) { Shade.spot(g, o.x + m * 84 * o.s + 9, 474, 56 * o.s / .74, 17, .5); paw.draw(g, o.x + m * 84 * o.s, 455 + (o.hopT > 0 ? -6 : 0), .72 * o.s); } }
+      const paw = ART[o.id + '_paw']; for (const m of [-1, 1]) { const arm = m < 0 ? o.armL : o.armR; if (o.alpha > .5 && Math.abs(arm - .14) < .5 && !o.noPaws && o.hidePaw !== m && o.hidePaw !== 2) { Shade.spot(g, o.x + m * 84 * o.s + 9, 474, 56 * o.s / .74, 17, .5); paw.draw(g, o.x + m * 84 * o.s, 455 + (o.hopT > 0 ? -6 : 0), .72 * o.s); } }
     }
     upTo(1e9); if (this.strip) this.strip.draw(g);
     const h = this.hand; if (h.a > .01) { if (h.ring) { g.globalAlpha = h.a * (1 - h.ring) * .9; g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.arc(h.rx, h.ry, 18 + h.ring * 46, 0, TAU); g.stroke(); } g.globalAlpha = h.a * (this.w && this.w.kind !== 'tap' ? h.f ?? 1 : 1); ART.hand.draw(g, h.x, h.y, .82 * h.s); g.globalAlpha = 1; }

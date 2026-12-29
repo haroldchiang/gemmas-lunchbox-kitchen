@@ -29,7 +29,7 @@ const tuneOf = (c, meal) => c.id === 'hot_pot' || (meal && c.place === 'bg_palac
 const ROOM = { st_bowl: [230, 118], st_wok: [230, 118], st_pan: [230, 118], st_pot: [215, 108], st_steamer: [220, 112], st_board: [300, 135], st_worktop: [320, 150], st_tray: [280, 130], st_dish: [230, 105], st_grill: [280, 130], st_griddle: [235, 120], st_mortar: [150, 78], st_oven_hot: [200, 100], st_bigbowl: [205, 104], st_plate: [215, 105], st_tamagopan: [210, 120], st_hotpot: [230, 112] };
 const HOT = /^st_(pan|wok|pot|steamer|grill|griddle|oven_hot|tamagopan|hotpot)$/;
 // where a paw holds each tool, measured from the working end
-const GRIP = { wooden_spoon: [150, -226], whisk: [160, -250], ladle: [150, -226], spatula: [160, -236], tongs: [112, -196], brush: [120, -196], chopsticks: [120, -196], fork: [106, -170], spoon: [106, -176], pestle: [84, -180], masher: [140, -250], knife_line: [100, -277], pizza_wheel: [92, -206], scissors_open: [60, -196], scissors_shut: [60, -196], cheese_block: [0, -40], scraper: [0, -96] };
+const GRIP = { wooden_spoon: [150, -226], whisk: [160, -250], ladle: [150, -226], spatula: [160, -236], tongs: [112, -196], brush: [120, -196], chopsticks: [120, -196], fork: [106, -170], spoon: [106, -176], pestle: [84, -180], masher: [140, -250], pizza_wheel: [92, -206], scissors_open: [60, -196], scissors_shut: [60, -196], cheese_block: [0, -40] };      // a knife and a scraper: blade.js
 // how each food goes in: poured in a stream, tipped or sprinkled in bits, or dropped in whole
 const HOW = {}; {
   const pour = { butter_chicken_cream: '#fbf3df', butter_chicken_tomato: '#d9432f', cab_black_vinegar: '#4a2414', kaya_toast_coconut: '#fdfaf0', kettle: '#d5ecf5', mapo_cornflour: '#f6f2e6', milk: '#ffffff', oil: '#e8c33c', ramen_mirin: '#f0cf74', stock: '#e6a93c', tamagoyaki_dashi: '#ecc46a', teriyaki_chicken_sake: '#f1efe2', soy_sauce: '#3b1a10', roti_prata_ghee: '#f6c63a', hp_sesame: '#c89a5e', lasagne_white_bowl: '#fbf4e4', tomato_tin: '#d23a28', beef_noodle_soup_paste: '#a5321c', scones_jam: '#c3202c', scones_cream: '#fff4d8' };
@@ -56,22 +56,30 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const stepPicture = (s, i) => { const c = canvas(260, 190), g = c.getContext('2d'); g.translate(130, 88); g.scale(.36, .36); if (ART[s.station]) ART[s.station].draw(g, 0, 0); layers(g, s.stages[s.stages.length - 1]); for (const it of s.items || []) if (it.to) { g.save(); g.translate(...it.to); ART[it.becomes || it.pic].draw(g, 0, 0, it.s || 1); g.restore(); } ART['step_' + i] = new Picture(c, { w: 260, h: 190 }); return 'step_' + i; };
 
 // ---- a friend reaches over the worktop and holds the tool. Rumi, the grown-up, holds anything hot or sharp.
-function armFor(S, who, tool, grip) {
-  const side = who.x > 400 ? 1 : -1, id = who.id, M = ART[id + '_mitt'], R = ART[id + '_reach'], s = .36, N = 26;
-  const place = () => { const c = Math.cos(tool.r), d = Math.sin(tool.r), u = side * grip[0] * tool.s, v = grip[1] * tool.s, gx = tool.x + u * c - v * d, gy = tool.y + u * d + v * c, sx = who.x - side * 78 * who.s, sy = who.y - 292 * who.s, ex = (gx + sx) / 2 + side * 6, ey = (gy + sy) / 2 + 26; return { gx, gy, sx, sy, ex, ey, a: Math.atan2(ey - gy, ex - gx) - Math.PI / 2 }; };
+// With other, it is the arm on the far side of the friend, which holds the food.
+function armFor(S, who, tool, grip, other) {
+  const side = who.x > 400 ? 1 : -1, arm = other ? -side : side, id = who.id, M = ART[id + '_mitt'], R = ART[id + '_reach'], s = .36, N = 26;
+  const hold = () => { if (tool.grab) return tool.grab(); const c = Math.cos(tool.r), d = Math.sin(tool.r), u = side * grip[0] * tool.s, v = grip[1] * tool.s; return [tool.x + u * c - v * d, tool.y + u * d + v * c]; };
+  const place = () => { const [gx, gy] = hold(), sx = who.x - arm * 78 * who.s, sy = who.y - 292 * who.s, ex = (gx + sx) / 2 + side * 6, ey = (gy + sy) / 2 + 26; return { gx, gy, sx, sy, ex, ey, a: Math.atan2(ey - gy, ex - gx) - Math.PI / 2 }; };
   // the arm is bent along a curve, one thin slice after another, from the shoulder to the wrist
   const limb = S.add(new Prop(null, 0, 0, { z: tool.z - .4, w: 1, h: 1, paint(g) {
-    const q = place(), P = t => [(1 - t) * (1 - t) * q.gx + 2 * t * (1 - t) * q.ex + t * t * q.sx, (1 - t) * (1 - t) * q.gy + 2 * t * (1 - t) * q.ey + t * t * q.sy], w = R.w * .8, h = R.img.height / N;
+    if (tool.a < .01) return; const q = place(), P = t => [(1 - t) * (1 - t) * q.gx + 2 * t * (1 - t) * q.ex + t * t * q.sx, (1 - t) * (1 - t) * q.gy + 2 * t * (1 - t) * q.ey + t * t * q.sy], w = R.w * .8, h = R.img.height / N;
     g.save(); g.globalAlpha *= tool.a; for (let i = N - 1; i >= 0; i--) { const [x, y] = P(.03 + .97 * i / N), [u, v] = P(.03 + .97 * (i + 1) / N), d = Math.hypot(u - x, v - y); g.save(); g.translate(x, y); g.rotate(Math.atan2(v - y, u - x) - Math.PI / 2); g.drawImage(R.img, 0, i * h, R.img.width, Math.min(h * 1.3, R.img.height - i * h), -w / 2, 0, w, d * Math.min(1.3, N - i)); g.restore(); } g.restore();
   } }));
-  const paw = S.add(new Prop(null, 0, 0, { z: tool.z + .4, w: 1, h: 1, paint(g) { const q = place(); g.save(); g.globalAlpha *= tool.a; g.translate(q.gx, q.gy); g.rotate(q.a); g.scale(s, s); g.beginPath(); g.rect(-140, -130, 280, 236); g.clip(); M.draw(g, 0, 0); g.restore(); } }));
-  who.hidePaw = -side; return [limb, paw];
+  const paw = S.add(new Prop(null, 0, 0, { z: tool.z + .4, w: 1, h: 1, paint(g) { if (tool.a < .01) return; const q = place(); g.save(); g.globalAlpha *= tool.a; if (other) Shade.spot(g, q.gx + 9, q.gy + 15, 62, 36, .5); g.translate(q.gx, q.gy); g.rotate(q.a); g.scale(s, s); g.beginPath(); g.rect(-140, -130, 280, 236); g.clip(); M.draw(g, 0, 0); g.restore(); } }));
+  who.hidePaw = other ? 2 : -side; return [limb, paw];
 }
 // the hands for one step: they follow the finger, or press when it taps
 function makeHands(S, step, K) {
   const { rumi, pal } = K, tool = step.tool, who = step.grownup ? rumi : pal, side = who === rumi ? -1 : 1, [rx, ry] = ROOM[step.station], H = { all: [], x: 400 + side * 40, y: 592, tool: null, who, side };
   const follow = (o, f, k = .34) => { o.tick = () => { if (o.held) return; const t = f(); o.x += (t.x - o.x) * k; o.y += (t.y - o.y) * k; if (o.turn !== undefined) o.r += (o.turn - o.r) * .2; }; };
-  if (tool && GRIP[tool]) {
+  H.look = (x, y) => { if (H.tool && who.look) who.look(x, y); };
+  if (Blade.is(tool)) {
+    const t = H.tool = Blade.make(S, tool, step.z || 30, 400 + side * 560, 420), at = k => { const l = step.lines[k]; Blade.ready(t, l, step.deep); H.look(400 + l[0], 596); }; H.all.push(t, ...armFor(S, who, t));
+    // the other paw holds the food, or waits beside the board
+    if (step.hold) { const f = S.add(new Prop(null, 0, 0, { z: t.z - 1.2, a: 0, go: null, paint() {}, grab() { return [this.x, this.y]; }, tick() { const [x, y] = this.go || [who.x + 40, 540]; this.x += (x - this.x) * .2; this.y += (y - this.y) * .2; } })); H.other = f; f.x = who.x - 40; f.y = 520; S.to(f, { a: 1 }, .2); H.all.push(f, ...armFor(S, who, f, null, true)); H.grip = q => { f.go = q ? [400 + q[0], 596 + q[1]] : null; }; }
+    H.wait = k => { at(k); Blade.press(t, false); }; H.press = async (x, y, k) => { at(k); Blade.press(t, true); await S.wait(.16); }; if (step.gesture === 'tap') { Blade.size(t, step.lines); H.wait(0); }
+  } else if (tool && GRIP[tool]) {
     const t = H.tool = S.prop(tool, 400 + side * 560, 420, { z: step.z || 30, sx: side, s: (Cutting.TOOLS[tool] || {}).s || 1, turn: 0 }); follow(t, () => ({ x: H.x, y: H.y })); H.all.push(t, ...armFor(S, who, t, GRIP[tool])); H.lift = 74;
   } else if (tool === 'rolling_pin') {
     const t = H.tool = S.prop(tool, 400, 1200, { z: 30, s: .96 }), m = mitts(S, who.id, 31); follow(t, () => ({ x: 400 + (H.x - 400) * .3, y: H.y })); m.forEach(q => { q.s = .5; follow(q, () => ({ x: t.x + q.m * 268, y: t.y + 26 - q.m * 32 }), .6); q.r = q.m * -.3; }); H.all.push(t, ...m); H.lift = 60;
@@ -81,9 +89,9 @@ function makeHands(S, step, K) {
     if (step.gesture === 'rub' || step.gesture === 'tap') { const m = mitts(S, pal.id, 31); m.forEach(q => { q.s = .56; q.r = q.m * -.22; follow(q, () => ({ x: clamp(H.x, 400 - rx * .5, 400 + rx * .5) + q.m * (H.wide || 108), y: H.y + 62 + (step.gesture === 'rub' ? q.m * Math.sin(S.t * 9) * 5 * (H.busy || 0) : 0) })); }); H.all.push(...m); H.lift = 60; }
     else { const m = S.prop(pal.id + '_mitt', 470, 1240, { z: 31, s: .54, r: -.14 }); follow(m, () => ({ x: H.x + 16, y: H.y + 66 })); H.all.push(m); H.lift = 60; }
   }
-  H.to = (x, y) => { H.x = x; H.y = y; if (H.tool && who.look) who.look(x, y); };
-  H.press = async (x, y) => { H.to(x, y - (H.lift || 0)); await S.wait(.07); H.to(x, y); await S.wait(.09); };
-  H.end = () => { who.hidePaw = 0; for (const o of H.all) o.tick = null; const gone = H.all.filter(o => o.pic), rest = H.all.filter(o => !o.pic); return Promise.all(gone.map(o => S.to(o, GRIP[o.pic] ? { x: 400 + side * 620, y: 330, a: 0 } : { y: o.y + 640 }, .42, Ease.in))).then(() => S.drop(gone, rest)); };
+  H.to = (x, y) => { H.x = x; H.y = y; H.look(x, y); };
+  H.press ||= async (x, y) => { H.to(x, y - (H.lift || 0)); await S.wait(.07); H.to(x, y); await S.wait(.09); };
+  H.end = () => { who.hidePaw = 0; if (H.other) S.to(H.other, { a: 0 }, .18); for (const o of H.all) o.tick = null; const gone = H.all.filter(o => o.pic), rest = H.all.filter(o => !o.pic); return Promise.all(gone.map(o => S.to(o, GRIP[o.pic] || o.grab ? { x: 400 + side * 620, y: 330, a: 0 } : { y: o.y + 640 }, .42, Ease.in))).then(() => S.drop(gone, rest)); };
   return H;
 }
 
@@ -184,10 +192,10 @@ async function playStep(K, s, next) {
       food.squish(1.2); if (k < n - 1) { if (k === 0 && n > 2) cheer({ vol: .5 }); S.line = say; await S.wait(.12); }
     } food.at = m;
   } else if (s.gesture === 'tap') {
-    H && H.to(400, 596 - (H.lift || 0)); const spots = s.spots || (n > 1 ? [[-.36, -.1], [.32, .12], [0, 0], [-.2, .2], [.3, -.2]].map(([u, v]) => [u * rx * .8, v * ry]) : [[0, 0]]); let begun = false; S.ask(say).then(() => { if (!begun) teach(S, K, 'spot_first'); });
+    const ease = k => { if (H) if (H.wait) H.wait(k); else H.to(400, 596 - (H.lift || 0)); }; ease(0); const spots = s.spots || (n > 1 ? [[-.36, -.1], [.32, .12], [0, 0], [-.2, .2], [.3, -.2]].map(([u, v]) => [u * rx * .8, v * ry]) : [[0, 0]]); let begun = false; S.ask(say).then(() => { if (!begun) teach(S, K, 'spot_first'); });
     for (let k = 0; k < n; k++) {
-      const [u, v] = spots[k % spots.length], q = { x: 400 + u, y: 596 + v }; await S.tapAt(q.x, q.y); begun = true; if (H) await H.press(q.x, q.y);
-      Sound.sfx(sound, { rate: 1 + k * .03, gap: 0 }); if (n > 1) S.say(['one', 'two', 'three', 'count_4', 'count_5'][k]); food.squish(-3); st.squish(.8); for (let i = 0; i < 7; i++) S.puff(null, q.x + rand(-40, 40), q.y - 10, { dot: 'rgba(255,250,235,.85)', vx: rand(-110, 110), vy: rand(-150, -50), g: 620, s: rand(.5, 1.1), life: .45, z: 29 }); S.to(food, { at: (k + 1) / n * m }, .28); if (H) { await S.wait(.1); H.to(400, 596 - (H.lift || 0)); } if (hot) cook(true, .36);
+      const [u, v] = spots[k % spots.length], q = { x: 400 + u, y: 596 + v }; const hit = S.tapAt(q.x, q.y); if (H && H.wait) S.layer(S.spot, H.tool.z + 1); await hit; begun = true; if (H) await H.press(q.x, q.y, k);
+      Sound.sfx(sound, { rate: 1 + k * .03, gap: 0 }); if (n > 1) S.say(['one', 'two', 'three', 'count_4', 'count_5'][k]); food.squish(-3); st.squish(.8); for (let i = 0; i < 7; i++) S.puff(null, q.x + rand(-40, 40), q.y - 10, { dot: 'rgba(255,250,235,.85)', vx: rand(-110, 110), vy: rand(-150, -50), g: 620, s: rand(.5, 1.1), life: .45, z: 29 }); S.to(food, { at: (k + 1) / n * m }, .28); if (H) { await S.wait(.1); ease(Math.min(k + 1, n - 1)); } if (hot) cook(true, .36);
       if (k < n - 1) { S.line = say; await S.wait(.2); }
     } await S.wait(.25);
   } else if (s.gesture === 'add') {

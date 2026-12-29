@@ -1,10 +1,10 @@
-// Cutting. The finger follows a line over the food to the star, and the blade goes along with it.
+// Cutting. The finger follows a line over the food to the star, and the blade goes along with it. How a knife lies and moves is in blade.js.
 // The lane beside the line is wide. When the finger lifts or slips off, the blade waits where it is, and the cut goes on from there. A finger that starts at the star turns the line round.
 // A step with the gesture "cut" has one line for each cut, [x0, y0, x1, y1], from the first to the last point of the food, measured from the middle of the board. It has one picture more than it has lines.
 // Flat food is cut live: { pic, split: { lines, n, gap, wall } } draws the picture cut along its first n lines, with the pieces moved apart. { pic, clip } draws only the part of a picture that lies inside a shape.
 const Cutting = (() => {
   // how each tool is held: s is its size, lean says how far it turns with the line, and at says when it is heard
-  const TOOLS = { knife_line: { s: .86, lean: .5, slit: 1, at: [1] }, pizza_wheel: { s: .95, lean: .5, slit: 1, at: [.22] }, scissors_open: { s: .84, lean: .6, slit: 1, at: [.3, .8] }, cheese_block: { s: .9, lean: 0, at: [.2] }, scraper: { s: 1.06, lean: 0, at: [1] } };
+  const TOOLS = { knife_side: { slit: 1, at: [1] }, pizza_wheel: { s: .95, lean: .5, slit: 1, at: [.22] }, scissors_open: { s: .84, lean: .6, slit: 1, at: [.3, .8] }, cheese_block: { s: .9, lean: 0, at: [.2] } };
 
   // ---- one flat picture, cut into pieces. The pieces are painted once, and then only moved.
   const kept = new Map(), shape = (g, P) => { g.beginPath(); P.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); }, frame = a => [[-a.ax, -a.ay], [a.w - a.ax, -a.ay], [a.w - a.ax, a.h - a.ay], [-a.ax, a.h - a.ay]];
@@ -51,28 +51,30 @@ const Cutting = (() => {
   }
   // on: { food, H: the hands, sound, crumb, grow, and what else happens: touch(), slip(), cut(k) }
   async function along(S, lines, on) {
-    const { food, H } = on, pic = H.tool.pic, T = TOOLS[pic] || TOOLS.knife_line, q = { a: 0, t: 0, line: lines[0] }, was = food.over; food.over = (g, p) => { if (was) was(g, p); slit(g, q); };
+    const { food, H } = on, t = H.tool, pic = t.pic, T = TOOLS[pic], edge = Blade.is(pic), q = { a: 0, t: 0, line: lines[0] }, was = food.over, top = S.mark.z; food.over = (g, p) => { if (was) was(g, p); slit(g, q); };
+    if (edge) { Blade.size(t, lines); S.layer(S.mark, t.z + 1); }      // the dotted line and the star stay in sight
+    const go = (W, p) => { if (edge) { Blade.push(t, p); H.look(...W.path(p)); } else H.to(...W.path(p)); };
     for (let k = 0; k < lines.length; k++) {
-      let W = way(lines[k]), heard = 0; const from = food.at; H.tool.turn = lean(H, W, T); H.to(...W.path(0)); Object.assign(q, { line: lines[k], t: 0, a: T.slit ? 1 : 0 });
+      let W = way(lines[k]), heard = 0; const from = food.at; if (edge) Blade.ready(t, lines[k], on.deep); else t.turn = lean(H, W, T); go(W, 0); if (H.grip) { const h = on.hold[k]; H.grip(h && t.way.lean < 0 ? [h[0] - 30, h[1]] : h); } Object.assign(q, { line: lines[k], t: 0, a: T.slit ? 1 : 0 });
       const hear = p => { if (heard < T.at.length && p >= T.at[heard]) { heard++; Sound.sfx(on.sound, { rate: 1 + k * .03 + heard * .02, gap: 0 }); } };
       await S.trace({
-        path: p => W.path(p), touch: () => on.touch && on.touch(), flip: () => { const [x0, y0, x1, y1] = q.line; q.line = [x1, y1, x0, y0]; W = { ...way(q.line), turn: W.turn }; H.to(...W.path(0)); },
+        path: p => W.path(p), touch: () => on.touch && on.touch(), flip: () => { const [x0, y0, x1, y1] = q.line; q.line = [x1, y1, x0, y0]; W = { ...way(q.line), turn: W.turn }; if (edge) Blade.ready(t, q.line, on.deep); go(W, 0); },
         on: p => {
-          H.to(...W.path(p)); q.t = W.t(p); if (p < 1) hear(p); if (pic === 'scissors_open') H.tool.pic = p < .98 && Math.sin(p * 15.7) > 0 ? 'scissors_open' : 'scissors_shut';
+          go(W, p); q.t = W.t(p); if (p < 1) hear(p); if (pic === 'scissors_open') H.tool.pic = p < .98 && Math.sin(p * 15.7) > 0 ? 'scissors_open' : 'scissors_shut';
           if (on.grow) { food.at = from + p * .9; H.tool.s = T.s * (1 - (k + p) / lines.length * .3); if (Math.random() < .5) { const [x, y] = W.path(p); S.puff(null, x + rand(-34, 34), y + rand(0, 16), { dot: on.crumb, vx: rand(-20, 20), vy: rand(10, 70), g: 620, s: rand(.8, 1.3), long: 3.2, r: rand(-.8, .8), life: .42, z: 29 }); } }
         },
         slip: () => { H.tool.wobble(.7); Sound.sfx('miss', { vol: .5 }); on.slip && on.slip(); },
       });
-      // cut through: a few crumbs or drops, and the pieces come apart
-      hear(1); const [x0, y0, x1, y1] = lines[k]; if (!on.grow) for (let i = 0; i < 9; i++) { const t = Math.random(); S.puff(null, 400 + x0 + (x1 - x0) * t, 596 + y0 + (y1 - y0) * t, { dot: on.crumb || 'rgba(255,250,235,.9)', vx: rand(-80, 80), vy: rand(-130, -30), g: 560, s: rand(.5, 1), life: .42, z: 31 }); }
-      S.to(q, { a: 0 }, .2); food.squish(1.2); const [ex, ey] = W.path(1), last = k === lines.length - 1; H.to(ex, ey - 46); on.cut && on.cut(k); await S.to(food, { at: k + 1 }, on.grow ? .12 : .24, Ease.out); if (!last) await S.wait(.1);
+      // cut through, right down to the board: a few crumbs or drops, and the pieces come apart
+      hear(1); if (edge) await S.wait(.12); const [x0, y0, x1, y1] = lines[k]; if (!on.grow) for (let i = 0; i < 9; i++) { const t = Math.random(); S.puff(null, 400 + x0 + (x1 - x0) * t, 596 + y0 + (y1 - y0) * t, { dot: on.crumb || 'rgba(255,250,235,.9)', vx: rand(-80, 80), vy: rand(-130, -30), g: 560, s: rand(.5, 1), life: .42, z: 31 }); }
+      S.to(q, { a: 0 }, .2); food.squish(1.2); const [ex, ey] = W.path(1), last = k === lines.length - 1; if (edge) Blade.raise(t); else H.to(ex, ey - 46); if (H.grip && !(on.hold[k + 1] && Math.hypot(on.hold[k + 1][0] - (on.hold[k] || [999, 0])[0], on.hold[k + 1][1] - (on.hold[k] || [999, 0])[1]) < 40)) H.grip(null); on.cut && on.cut(k); await S.to(food, { at: k + 1 }, on.grow ? .12 : .24, Ease.out); if (!last) await S.wait(.1);
     }
-    food.over = was || null;
+    food.over = was || null; if (edge) S.layer(S.mark, top);
   }
   // a step from a recipe card
   async function step(K, s, { H, say, cook, cheer, sound }) {
     const { S, pal, food, st } = K, n = s.lines.length; let begun = false; if (H.tool.pic === 'cheese_block') H.tool.z = 30; S.ask(say).then(() => { if (!begun) teach(S, K, 'line_first'); }); pal.look(400, 560);
-    await along(S, s.lines, { food, H, sound, crumb: s.crumb, grow: s.tool === 'cheese_block', touch: () => { begun = true; }, slip: () => { S.react(pal, 'oops', { vol: .5 }); if (Sound.speaking !== 'line_first') S.say('line_first'); }, cut: k => { cook(true, .36); st.squish(.7); if (k < n - 1) { if (k === 0 && n > 2) cheer({ vol: .5 }); S.line = say; } } });
+    await along(S, s.lines, { food, H, sound, crumb: s.crumb, deep: s.deep, hold: s.hold, grow: s.tool === 'cheese_block', touch: () => { begun = true; }, slip: () => { S.react(pal, 'oops', { vol: .5 }); if (Sound.speaking !== 'line_first') S.say('line_first'); }, cut: k => { cook(true, .36); st.squish(.7); if (k < n - 1) { if (k === 0 && n > 2) cheer({ vol: .5 }); S.line = say; } if (!k && s.hold && s.hold[1] && !K.told.other_paw) { K.told.other_paw = true; S.say('other_paw'); } } });
     food.at = n;
   }
   return { TOOLS, draw, more, cuts, along, step, way };
