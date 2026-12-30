@@ -104,6 +104,7 @@ const GESTURES = {
 };
 // how wide a friend is in the middle of a spin: never as thin as paper
 const turned = a => { const c = Math.cos(a); return Math.sign(c || 1) * (.36 + .64 * Math.abs(c)); };
+const FACE_BOX = [-178, -92, 178, 134];      // cheeks, eyes with their brows, and mouth all lie in here
 class Actor {
   constructor(id, x = 0, y = 0, s = .5) {
     Object.assign(this, {
@@ -119,6 +120,7 @@ class Actor {
     this.lid = (MANNERS[id] || {}).lid || 0;
   }
   get k() { return this.s * (CAST[this.id].size || 1); }                 // the size on the stage: a bear is bigger than a hedgehog
+  get feels() { return Nap.k > .4 ? 'sleep' : this.mood; }               // when the game takes a nap, everybody closes their eyes
   pose(p) { return Object.assign(this, p); }
   // a gesture is a short performance; afterwards the friend goes back to resting
   act(name, o = {}) {
@@ -134,6 +136,8 @@ class Actor {
   // is this paw (-1 left, 1 right) already in the picture somewhere else, at a tool or at the front? Then it is not drawn here as well: a friend has two front legs
   away(m) { return this.hidePaw === m || this.hidePaw === 2 || this.front > 1 || (this.front === 1 && m === (this.x > 400 ? -1 : 1)); }
   hop(h = 60) { this.hopT = 1; this.hopH = h; return this; }
+  // how high in the air. Only a small hop while the paws are at work
+  hopUp() { return this.hopT > 0 ? Math.sin((1 - this.hopT) * Math.PI) * this.hopH * (this.front || this.hidePaw ? .35 : 1) : 0; }
   wave(sec = 1.4) { this.waveT = sec; return this; }
   // where the mouth is on the stage, for food and for little puffs of fire
   mouthAt() { return { x: this.x, y: this.y + (-436 + 60) * this.k }; }
@@ -185,7 +189,7 @@ class Actor {
   }
 
   draw(g) {
-    const c = CAST[this.id], hop = this.hopT > 0 ? Math.sin((1 - this.hopT) * Math.PI) * this.hopH * (this.front || this.hidePaw ? .35 : 1) : 0;      // only a small hop while the paws are at work
+    const c = CAST[this.id], hop = this.hopUp();
     if (['head', 'body', 'arm', 'paw', 'tail', 'eye'].some(n => !ART[this.id + '_' + n])) return;                                          // still loading
     const w = MANNERS[this.id] || {}, br = Math.sin(this.t * (w.breath || 2.1)) * .011 - this.jelly, sq = this.squash - this.tall, k = this.k;
     let aL = this.away(-1) ? .14 : this.armL, aR = this.away(1) ? .14 : this.waveT > 0 ? 2.45 + Math.sin(this.t * 13) * .28 : this.armR;      // the arm that holds a tool is drawn by the kitchen
@@ -222,19 +226,30 @@ class Actor {
     const ch = this.chew > 0 ? Math.sin(this.t * 19) : 0, hot = this.heat;
     g.save(); g.translate(0, -436 - br * 330 + ch * 2.5 + this.nod); g.rotate(this.tilt + Math.sin(this.t * 1.3) * .014 + (hot > .3 ? Math.sin(this.t * 26) * .008 * hot : 0)); g.scale(1 + ch * .012, 1 - ch * .012);
     const ear = ART[this.id + '_ear']; if (ear) for (const m of [-1, 1]) { g.save(); g.translate(m * 62, -128); g.scale(m, 1); g.rotate((m < 0 ? .1 : .34) + this.ear * (m < 0 ? 1 : .8) + Math.sin(this.t * 2.3 + m) * .02); ear.draw(g, 0, 0, .96, m < 0 ? .98 : .94); g.restore(); }
-    ART[this.id + '_head'].draw(g, 0, 0);
-    // rosy cheeks, rosier when something is spicy
+    ART[this.id + '_head'].draw(g, 0, 0); if (!this.still(g, c, ch)) this.face(g, c, ch);
+    if (this.id === 'rumi') { g.save(); g.translate(4, -138); g.rotate(-.05 + this.hat); ART.hat.draw(g, 0, 0, 1.02); g.restore(); }
+    g.restore();
+  }
+
+  // cheeks, eyes and mouth
+  face(g, c, ch) {
+    const hot = this.heat;      // rosy cheeks, rosier when something is spicy
     for (const m of [-1, 1]) {
       const q = g.createRadialGradient(m * 116, 34, 2, m * 116, 34, 40 + hot * 16);
       q.addColorStop(0, c.blush + (.42 + hot * .45) + ')'); q.addColorStop(1, c.blush + '0)'); g.fillStyle = q; g.beginPath(); g.ellipse(m * 116, 34, 42 + hot * 16, 32 + hot * 12, 0, 0, TAU); g.fill();
     }
     this.eyes(g, c); this.lips(g, c, ch);
-    if (this.id === 'rumi') { g.save(); g.translate(4, -138); g.rotate(-.05 + this.hat); ART.hat.draw(g, 0, 0, 1.02); g.restore(); }
-    g.restore();
+  }
+  // Most of the time a face keeps still: the friend breathes, but does not blink, chew or look about. Then it is painted once, a little finer than the screen shows it, and that small picture is copied until something in the face moves.
+  still(g, c, ch) {
+    const M = this.feels, f = this.kept || (this.kept = { key: '', n: 0, made: '' }); if (this.blink || ch || M === 'star' || M === 'sleep' || this.tongue > .02 || this.bubble > .02) { f.key = ''; return false; }
+    const key = [M, this.brow, this.lid, this.lookX, this.lookY, this.mouth, this.heat].map(v => typeof v === 'number' ? v.toFixed(2) : v).join() + (this.smirk || 0); if (key !== f.key) { f.key = key; f.n = 0; }
+    if (++f.n < 4 && f.made !== key) return false;
+    f.made = key; sprite(g, f, key, this.k * View.S * View.dpr, FACE_BOX, p => this.face(p, c, 0)); return true;
   }
 
   eyes(g, c) {
-    const M = this.mood, all = M === 'happy' || M === 'yum' || M === 'hot' ? 1 : M === 'sleep' || M === 'sniffy' ? -1 : 0, ink = c.eyeLine || c.line, id = this.id;
+    const M = this.feels, all = M === 'happy' || M === 'yum' || M === 'hot' ? 1 : M === 'sleep' || M === 'sniffy' ? -1 : 0, ink = c.eyeLine || c.line, id = this.id;
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const m of [-1, 1]) {
       const shut = (M === 'wink' && m < 0) ? 1 : M === 'peep' && m < 0 ? -1 : all;
@@ -262,7 +277,7 @@ class Actor {
   }
 
   lips(g, c, ch) {
-    const M = this.mood; let o = this.mouth; if (this.chew > 0) o = Math.max(0, ch) * .16; if (M === 'wow' || M === 'star') o = Math.max(o, .5); if (M === 'sleep') o = Math.max(o, .1 + Math.sin(this.t * 1.6) * .06);
+    const M = this.feels; let o = Nap.k > .4 ? 0 : this.mouth; if (this.chew > 0) o = Math.max(0, ch) * .16; if (M === 'wow' || M === 'star') o = Math.max(o, .5); if (M === 'sleep') o = Math.max(o, .1 + Math.sin(this.t * 1.6) * .06);
     const wide = M === 'happy' || M === 'hot' || M === 'yum' || M === 'grit' || M === 'star' ? 1.18 : 1, y = 62;
     g.save(); g.translate(0, y); g.scale(wide, 1);
     if (M === 'oops') { g.strokeStyle = c.line; g.lineWidth = 5.5; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(-23, 8); g.quadraticCurveTo(-16, -3, -8, 5); g.quadraticCurveTo(0, 13, 8, 5); g.quadraticCurveTo(16, -3, 23, 8); g.stroke(); g.restore(); return; }          // a wobbly mouth: oops!

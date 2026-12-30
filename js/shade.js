@@ -8,7 +8,7 @@ const Shade = (() => {
     const c = canvas(cw, ch), g = c.getContext('2d'); g.shadowColor = INK; g.shadowBlur = blur * K * 2; g.shadowOffsetX = cw + 40; g.drawImage(src, -cw - 40, 0); const m = { c, w: cw / K, h: ch / K, ax: ax + PAD, ay: ay + PAD }; made.set(key, m); return m;
   }
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
-  const of = n => { const a = ART[n]; if (!a) return null; const m = made.get(n); if (m && m.of === a) return m; const q = shape(n, a.w, a.long || a.h, a.ax, a.ay, g => a.draw(g, 0, 0)); q.of = a; return q; };
+  const of = n => { const a = ART[n]; if (!a) return null; const m = made.get(n); if (m && m.of === a) return m; const f = a.fill, q = a.long ? shape(n, a.w, a.long, a.ax, a.ay, g => a.draw(g, 0, 0)) : shape(n, f.w, f.h, -f.x, -f.y, g => a.draw(g, 0, 0)); q.of = a; return q; };
 
   // how a shadow lies: it leans by c and is flattened to d, it is moved by (x, y), and a is its strength. The second set is for a thing that is lifted.
   const LIE = {
@@ -28,7 +28,7 @@ const Shade = (() => {
   // under anything on the stage. A painted thing gives its own shape: shade: { key, w, h, ax, ay, paint, how }
   function prop(g, q) {
     if (off || q.shade === 0) return; const mine = typeof q.shade === 'function' ? q.shade(q) : q.shade, own = mine && mine.key ? mine : null; if (typeof q.shade === 'function' && !own) return; if (!own && (!q.pic || !ART[q.pic])) return; const S = q.scene, how = own ? own.how || 'pan' : typeof mine === 'string' ? mine : S && S.shelf && !TOOL.test(q.pic) && kind(q.pic) !== 'none' ? S.shelf : kind(q.pic); if (how === 'none') return;
-    const held = q.fly || (S && S.w && S.w.held === q) ? 1 : 0; q.up = (q.up || 0) + (held - (q.up || 0)) * .2; const k = own ? own.key : q.pic, m = own ? made.get(k) || shape(k, own.w, own.h, own.ax, own.ay, own.paint) : of(q.pic); if (!m) return;
+    const held = q.fly || (S && S.w && S.w.held === q) ? 1 : 0; q.up = (q.up || 0) + (held - (q.up || 0)) * soft(.2, beat); const k = own ? own.key : q.pic, m = own ? made.get(k) || shape(k, own.w, own.h, own.ax, own.ay, own.paint) : of(q.pic); if (!m) return;
     lay(g, m, q.x, q.y, q.s * q.sx * (1 - q.squash * .7), q.s * q.sy * (1 + q.squash), how === 'stand' ? 0 : q.r, how, q.up, 1);
   }
 
@@ -39,8 +39,11 @@ const Shade = (() => {
   // ---- friends. Their shape is put together once from tail, body, arms and head.
   const PARTS = ['tail', 'body', 'arm', 'head'];
   function friend(id) {
-    const key = 'friend_' + id, m = made.get(key); if (m) return m; if (PARTS.some(n => !ART[id + '_' + n])) return null; const c = CAST[id], A = n => ART[id + '_' + n];
-    return shape(key, 760, 800, 380, 780, g => {
+    const key = 'friend_' + id, m = made.get(key); if (m) return m; if (PARTS.some(n => !ART[id + '_' + n])) return null; const c = CAST[id], A = n => ART[id + '_' + n], B = [0, 0, 0, 0];
+    // the box that holds all the parts: a part at (x, y), turned by r, s times its size
+    const add = (p, x, y, r, s) => { const f = p.fill, u = Math.cos(r) * s, v = Math.sin(r) * s; for (const px of [f.x, f.x + f.w]) for (const py of [f.y, f.y + f.h]) for (const q of p === A('arm') || p === ART[id + '_ear'] ? [-1, 1] : [1]) { const X = x + (px * u - py * v) * q, Y = y + px * v + py * u; B[0] = Math.min(B[0], X); B[1] = Math.min(B[1], Y); B[2] = Math.max(B[2], X); B[3] = Math.max(B[3], Y); } };
+    add(A('tail'), ...c.tail, .92); add(A('body'), 0, 0, 0, 1); for (const s of [-98, 98]) add(A('arm'), s, -270, .14, .98); add(A('head'), 0, -436, 0, 1); if (ART[id + '_ear']) for (const s of [-1, 1]) add(ART[id + '_ear'], s * 62, -564, s < 0 ? .1 : .34, .96); if (id === 'rumi' && ART.hat) add(ART.hat, 4, -574, 0, 1.02);
+    const more = 36; return shape(key, B[2] - B[0] + 2 * more, B[3] - B[1] + 2 * more, more - B[0], more - B[1], g => {      // the soft edge needs some room
       g.save(); g.translate(c.tail[0], c.tail[1]); g.rotate(c.tail[2]); A('tail').draw(g, 0, 0, .92); g.restore(); A('body').draw(g, 0, 0); for (const s of [-1, 1]) { g.save(); g.translate(s * 98, -270); g.scale(-s, 1); g.rotate(.14); A('arm').draw(g, 0, 0, .98); g.restore(); }
       g.translate(0, -436); if (ART[id + '_ear']) for (const s of [-1, 1]) { g.save(); g.translate(s * 62, -128); g.scale(s, 1); g.rotate(s < 0 ? .1 : .34); ART[id + '_ear'].draw(g, 0, 0, .96); g.restore(); } A('head').draw(g, 0, 0); if (id === 'rumi' && ART.hat) ART.hat.draw(g, 4, -138, 1.02);
     }, 24);

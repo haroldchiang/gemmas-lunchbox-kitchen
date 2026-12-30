@@ -27,11 +27,14 @@ class Strip {
   next(i) { this.at = i; this.pop = 1; }
   tick(i) { this.got.add(i); if (this.at === i) this.at = -1; }
   draw(g) {
-    const n = this.pics.length, room = View.vw - 2 * (108 / View.S) - 16, d = Math.min(62, room / n), x0 = 400 - d * n / 2, y = View.T + Math.min(50, d * .5 + 16); this.pop = Math.max(0, this.pop - .03);
+    const n = this.pics.length, room = View.vw - 2 * (108 / View.S) - 16, d = Math.min(62, room / n), x0 = 400 - d * n / 2, y = View.T + Math.min(50, d * .5 + 16); this.pop = Math.max(0, this.pop - beat * 1.8);
+    keep(g, this, [this.at, this.pop, this.got.size, this.pics.every(p => ART[p])].join(), [x0 - 16, y - d * .7 - 8, x0 + d * n + 16, y + d * .7 + 12], q => this.paint(q, n, d, x0, y));
+  }
+  paint(g, n, d, x0, y) {
     g.save(); g.fillStyle = 'rgba(255,250,238,.88)'; g.strokeStyle = 'rgba(150,100,50,.4)'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x0 - 9, y - d * .5 - 5, d * n + 18, d + 10, d * .55); g.fill(); g.stroke();
     this.pics.forEach((p, i) => {
       const x = x0 + d * (i + .5), now = i === this.at, a = ART[p]; if (!a) return; if (now) { g.fillStyle = '#ffd35c'; g.beginPath(); g.arc(x, y, d * (.47 + this.pop * .16), 0, TAU); g.fill(); }
-      const s = d * (this.list ? .78 : .7) / Math.max(a.w, a.h) * (now ? 1.08 + this.pop * .3 : 1), done = this.list ? this.got.has(i) : i < this.at; g.globalAlpha = this.list ? done ? .55 : 1 : i > this.at ? .5 : 1; g.drawImage(a.img, x - a.w * s / 2, y - a.h * s / 2, a.w * s, a.h * s); g.globalAlpha = 1; if (done) star(g, x + d * .28, y + d * .28, d / 190);
+      const s = d * (this.list ? .78 : .7) / Math.max(a.w, a.h) * (now ? 1.08 + this.pop * .3 : 1), done = this.list ? this.got.has(i) : i < this.at; g.globalAlpha = this.list ? done ? .55 : 1 : i > this.at ? .5 : 1; a.draw(g, x + (a.ax - a.w / 2) * s, y + (a.ay - a.h / 2) * s, s); g.globalAlpha = 1; if (done) star(g, x + d * .28, y + d * .28, d / 190);
     }); g.restore();
   }
 }
@@ -220,7 +223,7 @@ async function cookRice(K) {
     async fail() { lift(); Sound.sfx('steam'); for (let i = 0; i < 26; i++) S.wait(i * .03).then(() => S.steam(X, 415, 110, 1.1)); S.react(pal, 'oops'); await S.say('peek_soon'); await shut(); },
   });
   leave(S, clock, 300, 0); shake.stop(); steam.stop(); Sound.sfx('lid_off'); Sound.sfx('steam'); S.arc(lid, View.wide ? 60 : 96, 730, .7, 150, { s: .56, r: -.2 }); for (let i = 0; i < 34; i++) S.wait(i * .035).then(() => S.steam(X, 420, 130, 1.15)); S.to(pot, { water: 0 }, .8); S.react(pal, 'wow'); rumi.act('wow'); await S.say('steam'); rumi.act('sniff'); pal.act('sniff');
-  const paddle = S.prop('paddle', 560, 330, { z: 30, s: .74, r: 2.7 }), wisp = S.every(.3, () => S.steam(X, 415, 110, .8)); S.ask('fluff'); paddle.tick = () => { const w = S.w; if (w && w.kind === 'stroke') { paddle.x += (clamp(w.x, 270, 530) + 6 - paddle.x) * .3; paddle.y += (clamp(w.y, 396, 452) - paddle.y) * .3; } };
+  const paddle = S.prop('paddle', 560, 330, { z: 30, s: .74, r: 2.7 }), wisp = S.every(.3, () => S.steam(X, 415, 110, .8)); S.ask('fluff'); paddle.tick = dt => { const w = S.w, e = soft(.3, dt); if (w && w.kind === 'stroke') { paddle.x += (clamp(w.x, 270, 530) + 6 - paddle.x) * e; paddle.y += (clamp(w.y, 396, 452) - paddle.y) * e; } };
   await S.stroke({ way: 'any', zone: { x: X, y: 430, rx: 150, ry: 60 }, need: 1700, sound: 'fluff', gap: 230, on: (p, d) => { pot.fluffy = Math.min(1, p * 1.2); pot.flat = p > .85 ? 0 : .92; paddle.r = 2.7 + Math.sin(S.t * 14) * .16; if (Math.random() < .5) S.puff(null, paddle.x + rand(-40, 40), 420, { dot: '#fffdf4', vx: rand(-60, 60), vy: rand(-190, -80), g: 640, s: rand(.8, 1.5), long: 1.8, r: rand(0, 3), life: .55, z: 31 }); } });
   paddle.tick = null; pot.fluffy = 1; pot.flat = 0; Sound.sfx('success'); S.stars(X, 410, 14); S.react(pal, 'purr'); rumi.act('clap'); await S.say('fluffed'); wisp.stop(); K.pot = pot; leave(S, [lid], -300, 0); leave(S, paddle, 200, -500); await leave(S, [hob, gas, knob, pot], 0, 700, .6);
 }

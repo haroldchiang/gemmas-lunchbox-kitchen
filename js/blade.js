@@ -22,7 +22,7 @@ const Blade = (() => {
 
   // a tool for one step. go is where it wants to be, and it follows quickly but softly
   function make(S, pic, z, x, y) {
-    const K = KIND[pic]; return S.add(new Prop(pic, x, y, { z, dir: Math.PI / 2, high: K.air, up: K.rock, lean: 1, k: 1, cut: null, shade: 0, paint, go: { x, y, dir: Math.PI / 2, high: K.air, up: K.rock, lean: 1 }, grab() { return at(this, ...K.hold); }, tick() { for (const n in this.go) this[n] += (this.go[n] - this[n]) * SOFT; } }));
+    const K = KIND[pic]; return S.add(new Prop(pic, x, y, { z, dir: Math.PI / 2, high: K.air, up: K.rock, lean: 1, k: 1, cut: null, shade: 0, paint, go: { x, y, dir: Math.PI / 2, high: K.air, up: K.rock, lean: 1 }, grab() { return at(this, ...K.hold); }, tick(dt) { const e = soft(SOFT, dt); for (const n in this.go) this[n] += (this.go[n] - this[n]) * e; } }));
   }
   // as long as the longest cut needs, but never much smaller or larger than usual
   function size(t, lines) { t.k = t.pic !== 'knife_side' ? 1.2 : clamp(Math.max(...lines.map(([x0, y0, x1, y1]) => (Math.hypot(x1 - x0, y1 - y0) + 26) / axes(Math.atan2(y1 - y0, x1 - x0)).f)) / KIND[t.pic].foot, .95, 1.3); }

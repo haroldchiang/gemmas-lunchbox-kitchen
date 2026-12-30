@@ -18,7 +18,7 @@ const Surprises = (() => {
     if (S.dragTo) { const z = o.z; await S.dragTo([o], { to, hint: o }); S.layer(o, z); return; }
     const star = S.add(new Prop('fx_star', to.x, to.y, { z: 38, s: .9, tick() { this.s = .85 + Math.sin(this.t * 5) * .14; } })); await S.tapOn(o); S.drop(star); await S.arc(o, to.x, to.y, .6, 90);
   }
-  const follow = (o, f, k = .4) => { o.tick = () => { const t = f(); o.x += (t.x - o.x) * k; o.y += (t.y - o.y) * k; }; };
+  const follow = (o, f, k = .4) => { o.tick = dt => { const t = f(), e = soft(k, dt); o.x += (t.x - o.x) * e; o.y += (t.y - o.y) * e; }; };
   const done = async (S, K, id, x = 400, y = 540) => { S.line = null; Sound.sfx('success'); S.stars(x, y, 14); S.react(K.pal, 'happy', { vol: .8 }); K.rumi.act('clap'); await S.say(id); await S.wait(.3); };
   // a picture that a finger can rub away
   function rubOut(w, h, paint, q = 1) { const c = canvas(w * q, h * q), g = c.getContext('2d'); g.scale(q, q); paint(g); let last = null; return { c, w, h, lift() { last = null; }, rub(x, y, r, a = 1) { const p = last && Math.hypot(x - last[0], y - last[1]) < 260 ? last : [x, y], n = Math.max(1, Math.ceil(Math.hypot(x - p[0], y - p[1]) / (r * .3))); g.save(); g.globalCompositeOperation = 'destination-out'; for (let i = 1; i <= n; i++) { const u = p[0] + (x - p[0]) * i / n, v = p[1] + (y - p[1]) * i / n, z = g.createRadialGradient(u, v, r * .35, u, v, r); z.addColorStop(0, `rgba(0,0,0,${a})`); z.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = z; g.beginPath(); g.arc(u, v, r, 0, TAU); g.fill(); } g.restore(); last = [x, y]; } }; }

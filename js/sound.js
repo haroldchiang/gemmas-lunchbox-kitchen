@@ -3,7 +3,7 @@ const Sound = (() => {
   const LOOP = { morning: 38.4, twinkle: 360 / 7, spring: 52.8, lullaby: 720 / 19, plum: 540 / 11,                 // exact length of each tune in seconds
     asia_japan: 62.4773, asia_taiwan: 60.0907, asia_singapore: 60.0843, asia_china: 64.7164, asia_palace: 69.3529, asia_korea: 58.9184, asia_vietnam: 63.6323, asia_thailand: 66.3275, asia_india: 49.6176, folk_italy: 63.6323, folk_greece: 64.75, folk_france: 65.9193, folk_spain: 63.5681, folk_poland: 66.4079, folk_britain: 66.4079, folk_jamaica: 65.534, folk_mexico: 64.905, folk_usa: 62.54, folk_canada: 58.0133 };
   const on = { music: true, voice: true, sfx: true }, buf = new Map(), wait = new Map(), loops = new Map(), last = new Map();
-  let ctx = null, gMusic, gDuck, gVoice, gSfx, tune = null, want = null, talk = null, timer = 0;
+  let ctx = null, all, gMusic, gDuck, gVoice, gSfx, tune = null, want = null, talk = null, timer = 0, asleep = false;
   const file = n => 'audio/' + n;
   const sfxFile = n => n.endsWith('_loop') ? 'loops/' + n + '.wav' : 'sfx/' + n + '.mp3';
 
@@ -11,7 +11,7 @@ const Sound = (() => {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older browsers */ }
-      ctx = new AC(); const out = ctx.createDynamicsCompressor(); out.threshold.value = -9; out.knee.value = 9; out.ratio.value = 5; out.attack.value = .004; out.release.value = .2; out.connect(ctx.destination);
+      ctx = new AC(); const out = ctx.createDynamicsCompressor(); out.threshold.value = -9; out.knee.value = 9; out.ratio.value = 5; out.attack.value = .004; out.release.value = .2; all = ctx.createGain(); all.connect(ctx.destination); out.connect(all);
       const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
       gMusic = gain(on.music ? .5 : 0, out); gDuck = gain(1, gMusic); gVoice = gain(on.voice ? 1.15 : 0, out); gSfx = gain(on.sfx ? .8 : 0, out);
       const n = ctx.createBufferSource(); n.buffer = ctx.createBuffer(1, 1, 22050); n.connect(out); n.start();
@@ -19,7 +19,12 @@ const Sound = (() => {
     }
     wake(); return true;
   }
-  function wake() { if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {}); }
+  function wake() { if (ctx && !asleep && ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {}); }
+  // the nap: everything fades out, and then the iPad's sound can sleep as well. Afterwards the music goes on where it was
+  function rest(yes) {
+    if (asleep === yes) return; asleep = yes; if (!ctx) return; const t = ctx.currentTime; clearInterval(timer); all.gain.cancelScheduledValues(t); all.gain.setTargetAtTime(yes ? 0 : 1, t, yes ? .45 : .12);
+    if (yes) setTimeout(() => { if (asleep) ctx.suspend().catch(() => {}); }, 2600); else { timer = setInterval(pump, 900); wake(); pump(); }
+  }
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { ctx.suspend().catch(() => {}); } else wake(); });
   for (const e of ['pointerup', 'touchend', 'click']) addEventListener(e, wake, { passive: true });
 
@@ -88,6 +93,6 @@ const Sound = (() => {
   const quiet = () => { for (const n of [...loops.keys()]) loop(n, false); };
   function preload(names) { if (!ctx) return; let i = 0; const next = () => { if (i < names.length) load(sfxFile(names[i++])).catch(() => {}).then(next); }; for (let k = 0; k < 5; k++) next(); }
   function set(kind, value) { on[kind] = value; if (!ctx) return; const t = ctx.currentTime; if (kind === 'music') gMusic.gain.setTargetAtTime(value ? .5 : 0, t, .1); if (kind === 'voice') gVoice.gain.setTargetAtTime(value ? 1.15 : 0, t, .05); if (kind === 'sfx') { gSfx.gain.setTargetAtTime(value ? .8 : 0, t, .05); } }
-  const api = { unlock, wake, music, say, hush, ready, ahead, sfx, loop, quiet, preload, set, on, onLine: null, get speaking() { return talk ? talk.id : null; }, get state() { return ctx ? ctx.state : 'locked'; }, get tune() { return tune && tune.name; }, stats: () => ({ decoded: buf.size, loops: [...loops.keys()] }) };
+  const api = { unlock, wake, rest, music, say, hush, ready, ahead, sfx, loop, quiet, preload, set, on, onLine: null, get speaking() { return talk ? talk.id : null; }, get state() { return ctx ? ctx.state : 'locked'; }, get tune() { return tune && tune.name; }, stats: () => ({ decoded: buf.size, loops: [...loops.keys()] }) };
   return api;
 })();

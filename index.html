@@ -24,7 +24,7 @@
 <button id="repeat" class="round right" hidden aria-label="Say it again"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 40 H34 L54 22 V78 L34 60 H18 Z" fill="#ffb85c" stroke="#7a4a2a" stroke-width="7" stroke-linejoin="round"/><path d="M66 38 Q74 50 66 62 M76 28 Q90 50 76 72" fill="none" stroke="#7a4a2a" stroke-width="7" stroke-linecap="round"/></svg></button>
 <button id="grown" class="small" hidden aria-label="For grown-ups: press and hold"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(122,74,42,.25)" stroke-width="7"/><circle id="ring" cx="50" cy="50" r="46" fill="none" stroke="#2f7f74" stroke-width="8" stroke-dasharray="289" stroke-dashoffset="289" transform="rotate(-90 50 50)" stroke-linecap="round"/><path d="M50 30 a20 20 0 1 0 .01 0 M50 18 v12 M50 70 v12 M18 50 h12 M70 50 h12 M27.500 27.500 l8.500 8.500 M64 64 l8.500 8.500 M72.500 27.500 l-8.500 8.500 M36 64 l-8.500 8.500" fill="none" stroke="#7a4a2a" stroke-width="8" stroke-linecap="round"/><circle cx="50" cy="50" r="7" fill="#7a4a2a"/></svg></button>
 <p id="holdtip" hidden>Grown-ups: press and hold</p>
-<p id="caption" aria-live="polite"></p>
+<p id="caption" aria-live="polite"><span></span></p>
 
 <div id="ask" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Stop cooking?">
   <div class="card two">
@@ -47,6 +47,8 @@
     <p id="homerow" hidden>On an iPad the game can open from an icon of its own, like an app. Tap Share in the browser, and then Add to Home Screen. <a href="https://support.google.com/chrome/answer/9658361?hl=en&amp;co=GENIE.Platform%3DiOS" target="_blank" rel="noopener">Google</a> explains it for Chrome, and <a href="https://support.apple.com/guide/ipad/open-as-web-app-ipad8f1f7a29/ipados" target="_blank" rel="noopener">Apple</a> for Safari.</p>
     <h3>Keep little fingers in the game</h3>
     <p>An iPad listens for its own gestures along the edges of the screen. A swipe up from the bottom edge goes to the Home Screen, and a swipe down from the top right corner opens Control Centre, as <a href="https://support.apple.com/guide/ipad/learn-gestures-to-navigate-ipad-ipadab6772b8/ipados" target="_blank" rel="noopener">Apple describes</a>. So everything that a child touches in the game stands away from the edges. Two settings of the iPad help as well. Gestures with four or five fingers can be <a href="https://support.apple.com/en-gb/guide/ipad/ipad2q9j404h2/ipados" target="_blank" rel="noopener">switched off</a> in Settings, under Multitasking &amp; Gestures. And <a href="https://support.apple.com/en-us/111795" target="_blank" rel="noopener">Guided Access</a>, under Accessibility, keeps the iPad in one app.</p>
+    <h3>Make the battery last</h3>
+    <p>The game paints sixty pictures a second only while a finger or something quick is moving, and at most thirty the rest of the time. After a minute and a half without a touch it takes a nap: the music stops, and nothing is painted until somebody taps the screen. The screen itself needs power all the time, and <a href="https://support.apple.com/en-us/120745" target="_blank" rel="noopener">Apple says</a> that a bright one uses a lot of it, so turning the brightness down helps. <a href="https://support.apple.com/101604" target="_blank" rel="noopener">Low Power Mode</a> does that by itself, and the game runs in it too.</p>
     <h3>Cook it for real</h3>
     <p>Every dish follows a published recipe, listed below, with the amounts and times that the game leaves out. Let a child wash hands, stir, roll, press and add things. A grown-up looks after heat and knives, as Rumi does in the game. <a href="https://www.nemours.org/kidshealth/parents/articles/cooking-preschool.html" target="_blank" rel="noopener">Nemours KidsHealth</a> advises supervising children in the kitchen at all times.</p>
     <p id="allergy">The allergens come from those recipes, so check the label on every packet you buy. The Food Standards Agency lists the <a href="https://www.gov.uk/government/publications/food-allergy-and-intolerance-advice-for-consumers/food-allergy-and-intolerance-advice-for-consumers" target="_blank" rel="noopener">14 regulated allergens</a>. The friends drink cow&rsquo;s milk with some meals. After spicy food it helps, too: <a href="https://www.psu.edu/news/research/story/milk-best-drink-reduce-burn-chili-peppers" target="_blank" rel="noopener">Penn State researchers</a> found that milk eases the burn of chilli.</p>
@@ -67,6 +69,7 @@
 <script src="js/version.js"></script>
 <script src="js/data.js"></script>
 <script src="js/friend_data.js"></script>
+<script src="js/trim.js"></script>
 <script src="js/art.js"></script>
 <script src="js/shade.js"></script>
 <script src="js/cast.js"></script>

@@ -6,12 +6,13 @@ const Save = {
   write() { try { localStorage.setItem(this.key, JSON.stringify({ stickers: Game.stickers.slice(-60), cooked: Game.cooked, box: Game.box, ...Sound.on, subtitles: UI.words })); } catch (e) { /* private browsing */ } },
 };
 const UI = {
-  onPlay: null, words: true,
+  onPlay: null, words: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  beat(t) { if (!this.calm) for (const id of ['play', 'again']) { const e = el(id); if (!e.hidden) e.style.scale = (1.035 - .035 * Math.cos(t * TAU / 1.7)).toFixed(4); } },
   show(id) { el(id).hidden = false; if (id === 'play') el('title').hidden = false; UI.put(); }, put() { if (View.S) { el('again').style.left = (600 - View.L) * View.S + 'px'; el('again').style.top = (592 - View.T) * View.S + 'px'; } }, hide(id) { el(id).hidden = true; if (id === 'play') el('title').hidden = true; },
   scene(name) { const on = name !== 'title'; el('home').hidden = el('repeat').hidden = !on; el('grown').hidden = false; el('again').hidden = true; if (on) { el('play').hidden = true; el('title').hidden = true; } },
   // subtitles: the narrator's words stand at the foot of the picture while they are spoken, and a moment longer. When the narrator is switched off, an instruction stays until it has been followed.
   caption(id) {
-    const c = el('caption'), t = id && UI.words && window.LINES && LINES[id] ? LINES[id].replace(/'/g, '\u2019') : ''; clearTimeout(UI.off); if (t) { if (c.textContent !== t) c.textContent = t; c.className = 'on'; return; }
+    const c = el('caption'), words = c.firstElementChild, t = id && UI.words && window.LINES && LINES[id] ? LINES[id].replace(/'/g, '\u2019') : ''; clearTimeout(UI.off); if (t) { if (words.textContent !== t) words.textContent = t; c.className = 'on'; return; }
     const S = scene, w = S && S.w, away = () => { if (UI.words && !Sound.on.voice && w && S === scene && S.w === w) UI.off = setTimeout(away, 200); else c.className = ''; }; if (UI.words) UI.off = setTimeout(away, 1100); else c.className = '';
   },
 };
@@ -29,7 +30,7 @@ let busy = false;
 async function go(name) {
   if (busy || !SCENES[name]) return; busy = true; const def = SCENES[name]; Sound.quiet(); for (const id of ['play', 'again', 'ask']) el(id).hidden = true; el('title').hidden = true; if (scene) { scene.w = null; await wipe(1); }
   if (name !== 'title' && everything) { let slow = setTimeout(() => el('load').classList.remove('gone'), 350); await everything; clearTimeout(slow); el('load').classList.add('gone'); }
-  await need([def.bg, def.counter]); const S = scene = new Scene({ bg: def.bg, counter: def.counter, name }); Game.scene = name; Game.step = ''; layout(); UI.scene(name); Sound.music(def.music); if (def.voice) Sound.ready(def.voice); el('load').classList.add('gone'); wipe(0);
+  await need([def.bg, def.counter]); const S = scene = new Scene({ bg: def.bg, counter: def.counter, name }); Pace.last = performance.now(); Game.scene = name; Game.step = ''; layout(); UI.scene(name); Sound.music(def.music); if (def.voice) Sound.ready(def.voice); el('load').classList.add('gone'); wipe(0);
   busy = false; try { const next = await def.run(S); if (next && scene === S) go(next); } catch (e) { console.error('scene ' + name, e); if (scene === S && name !== 'title') go('title'); }
 }
 

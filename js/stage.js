@@ -5,7 +5,9 @@ const back = document.createElement('canvas'), bx = back.getContext('2d', { alph
 const View = { w: 0, h: 0, dpr: 1, S: 1, L: 0, R: 800, T: 0, B: 760, l: 0, r: 800, t: 0, b: 760, vw: 800, vh: 760, wide: true };
 const Ease = { out: t => 1 - (1 - t) ** 3, in: t => t * t * t, io: t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, lin: t => t, back: t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, soft: t => .5 - Math.cos(t * Math.PI) / 2 };
 const rand = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
-let scene = null, clockLast = 0;
+let scene = null, clockLast = 0, beat = 1 / 60;                          // beat: seconds since the picture before this one
+// a movement that comes nearer by the part k in every sixtieth of a second, however many pictures there are
+const soft = (k, dt) => 1 - (1 - k) ** (dt * 60);
 
 // The rim. A tablet keeps the edges of its screen for itself: a finger that comes down there can open the Dock, another app, the controls or the page before.
 // So everything that has to be touched stands inside a rim, in points on the screen, and only the background goes on to the edge. The narrator's words stand at the foot of it.
@@ -17,8 +19,8 @@ function layout() {
   const box = document.documentElement, w = Math.max(240, box.clientWidth), h = Math.max(240, window.innerHeight || box.clientHeight), dpr = Math.min(2, window.devicePixelRatio || 1);
   rim(w, h); const { side, head, foot } = Rim, S = Math.min((w - 2 * side) / 800, (h - head - foot) / 760), vw = w / S, vh = h / S, more = (h - head - foot) / S - 760, L = 400 - vw / 2, R = 400 + vw / 2, t = -more * .66, b = 760 + more * .34;
   Object.assign(View, { w, h, dpr, S, vw, vh, L, R, l: L + side / S, r: R - side / S, t, b, T: t - head / S, B: b + foot / S, wide: vw > 1060 });
-  for (const c of [cv, back]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); } cv.style.width = w + 'px'; cv.style.height = h + 'px';
-  paintBack(); if (scene && scene.place) scene.place();
+  const pw = Math.round(w * dpr), ph = Math.round(h * dpr); for (const c of [cv, back]) if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; } cv.style.width = w + 'px'; cv.style.height = h + 'px';      // a new size empties the picture, so it is only set when it has changed: otherwise the screen would be black for one frame at every new scene
+  paintBack(); if (scene && scene.place) scene.place(); Nap.again();
 }
 function paintBack() {
   const { S, dpr, L, T, B, vw } = View, a = scene && ART[scene.bg]; bx.setTransform(1, 0, 0, 1, 0, 0); bx.fillStyle = '#e8d3ac'; bx.fillRect(0, 0, back.width, back.height); if (!a) return;
@@ -145,7 +147,7 @@ class Scene {
     if (p > w.p) { w.p = Math.min(p, w.p + .34); this.idle = 0; if (w.on) w.on(w.p, x, y); if (w.p >= w.done) this.finish(w); }
   }
   // the last bit of a line goes by itself: from about 1 cm before the star while the finger moves, and from a little earlier when it lifts
-  finish(w) { w.ends = true; w.down = false; const go = () => { if (this.w !== w) return; w.p = Math.min(1, w.p + .08); if (w.on) w.on(w.p); if (w.p >= 1) this.answer(true); else this.wait(.016).then(go); }; go(); }
+  finish(w) { w.ends = true; w.down = false; const go = () => { if (this.w !== w) return; w.p = Math.min(1, w.p + beat * 4.8); if (w.on) w.on(w.p); if (w.p >= 1) this.answer(true); else this.wait(.001).then(go); }; go(); }
   // A spot to press: a tap counts when it lands on the star.
   tapAt(x, y, r = 78, o = {}) { const p = this.spot && !this.spot.gone ? this.spot : this.spot = this.add(new Prop(null, x, y, { z: 22, a: 0, paint(g, q) { starSpot(g, q.t, r); } })); Object.assign(p, { x, y, w: r * 2, h: r * 2 }); this.to(p, { a: 1 }, .2); return this.tapOn(p, { hint: p, wrong: o.wrong }).then(() => { this.to(p, { a: 0 }, .1); }); }
   answer(v) { const w = this.w; if (!w) return; this.w = null; this.idle = 0; if (w.list) for (const q of w.list) if ('glowTo' in q) q.glowTo = 0; w.ok(v); }
@@ -154,7 +156,7 @@ class Scene {
     if (w.on) w.on(w.got / w.need, d, x, y); if (w.got >= w.need) this.answer(true);
   }
   press(id, x, y) {
-    this.touch.set(id, { x, y, x0: x, y0: y, w: this.w }); this.puff(null, x, y, { ring: true, life: .42, s: .5, s1: 1.5, z: 90 }); const w = this.w;
+    Pace.touch(); this.touch.set(id, { x, y, x0: x, y0: y, w: this.w }); this.puff(null, x, y, { ring: true, life: .42, s: .5, s1: 1.5, z: 90 }); const w = this.w;
     if (w && w.kind === 'tap') { const got = this.nearest(w.list, x, y, (w.miss + (w.list.length < 2 ? 1 : 0)) * EASY.more); if (got && (!w.accept || w.accept(got.q, got.d))) return this.answer(got.q); if (w.wrong && w.wrong(x, y)) return; }
     if (w && w.kind === 'drag') { if (w.held) return; const got = this.nearest(w.list, x, y, w.list.length < 2 ? EASY.more : 0); if (got) return this.hold(id, got.q, x, y); }
     if (w && w.kind === 'trace') { if (w.down) return; w.id = id; if (this.tracing(x, y, true)) return; }
@@ -163,7 +165,7 @@ class Scene {
     if (w && w.kind === 'tap') { if (!w.timed) w.miss = Math.min(4, w.miss + 1); if (w.hint && w.hint.wobble) w.hint.wobble(.6); }
   }
   move(id, x, y) {
-    const p = this.touch.get(id); if (!p) return; const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (d < 1) return; p.x = x; p.y = y; const w = this.w; if (!w) return;
+    const p = this.touch.get(id); if (!p) return; const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (d < 1) return; Pace.touch(); p.x = x; p.y = y; const w = this.w; if (!w) return;
     // a finger that came down beside a thing can still slide on to it
     if (w.kind === 'tap') { if (p.w === w && !w.timed && w.list.length < 3) { const got = this.nearest(w.list, x, y, 0, 1); if (got) this.answer(got.q); } return; }
     if (w.kind === 'drag') { if (w.held && w.id === id) { w.x = x; w.y = y; w.far = Math.max(w.far, Math.hypot(x - w.x0, y - w.y0)); this.idle = 0; } else if (!w.held && p.w === w) { const got = this.nearest(w.list, x, y, 0, 1); if (got) this.hold(id, got.q, x, y); } return; }
@@ -177,7 +179,7 @@ class Scene {
     if (w.way === 'any' && Math.hypot((x - w.zone.x) / w.zone.rx, (y - w.zone.y) / w.zone.ry) > 2) return;
     const v = { up: -dy, down: dy, left: -dx, right: dx }[w.way], gain = v === undefined ? d : Math.max(d * .25, v); if (gain > 0) this.progress(Math.min(gain, 120), x, y);
   }
-  release(id) { this.touch.delete(id); const w = this.w; if (!w) return; if (w.kind === 'drag') { if (w.held && w.id === id) this.letGo(); return; } if (w.kind === 'trace') { if (w.down && w.id === id) { w.down = false; if (w.p >= w.enough) this.finish(w); else if (w.p > .12) this.idle = 2.5; } return; } if (!this.touch.size) w.down = false; }
+  release(id) { Pace.touch(); this.touch.delete(id); const w = this.w; if (!w) return; if (w.kind === 'drag') { if (w.held && w.id === id) this.letGo(); return; } if (w.kind === 'trace') { if (w.down && w.id === id) { w.down = false; if (w.p >= w.enough) this.finish(w); else if (w.p > .12) this.idle = 2.5; } return; } if (!this.touch.size) w.down = false; }
   // ---- friends: a gesture, a face and a noise together
   react(a, kind, o = {}) { a.act({ hello: 'wave', happy: 'cheer', wow: 'wow', giggle: 'giggle', munch: 'eat', sleepy: 'yawn', purr: 'tummy', hot: 'fan' }[kind] || kind, o); if (!o.quiet) this.noise(a, kind, o.vol); }
   noise(a, kind, vol = 1) { Sound.sfx(a.id + '_' + kind, { vol, pan: clamp((a.x - 400) / 620, -1, 1), vary: .05, gap: .3 }); if (kind !== 'munch' && kind !== 'purr') a.voiceT = .5; }
@@ -262,11 +264,58 @@ function wipeDraw(g, dt) {
 }
 const wipe = (to, x = 400, y = 400) => new Promise(ok => { Object.assign(Wipe, { to, x, y, done: ok }); if (Wipe.k === to) { Wipe.done = null; ok(); } });
 
+// ---- How often the picture is painted. Painting is what empties the battery.
+// Sixty pictures a second are only needed while a finger moves, or while something moves so fast that the eye would see the steps. The rest of the time thirty are enough: the friends breathe and the star twinkles just the same.
+// Never more than sixty, also on a screen that could show 120. (In Low Power Mode the iPad itself allows a web page thirty.)
+const Pace = {
+  FAST: 60, CALM: 30, SLOW: 20, STILL: 2.5,                               // pictures a second
+  tick: 1000 / 60, seen: [], heard: 0,                                    // the screen itself gives the beat: about every 17 milliseconds on most iPads, every 8 on an iPad Pro, and every 33 in Low Power Mode
+  until: 0, last: 0, SLOWER: 20000,                                       // last: when the screen was touched for the last time. After twenty seconds without a touch twenty pictures are enough
+  want(now) { return this.shut() ? this.STILL : now < this.until ? this.FAST : now - this.last < this.SLOWER ? this.CALM : this.SLOW; },
+  // is it time for a picture? Always after a whole number of beats, so that the pictures come evenly, also when a beat is a little early or late
+  due(now) {
+    const d = now - this.heard, seen = this.seen; this.heard = now; if (d > 4 && d < 60 && seen.push(d) > 23) { this.tick = clamp(seen.sort((a, b) => a - b)[6], 6, 34); seen.length = 0; }
+    return now - clockLast >= (Math.max(1, Math.round(1000 / this.want(now) / this.tick)) - .5) * this.tick;
+  },
+  // under the grown-ups' corner, or while the game asks whether to stop, everything waits
+  shut: () => !el('parents').hidden || !el('ask').hidden,
+  // a finger comes down, moves or lifts. One that only rests on the screen does not count
+  touch() { this.last = performance.now(); this.until = this.last + 200; },
+  // does anything move faster than 240 stage units (4 cm) a second?
+  lively(S, dt) {
+    let go = Wipe.k !== Wipe.to; const far = 240 * dt;
+    for (const o of S.items) { const x = o.x || 0, y = (o.y || 0) - (o.hopT > 0 ? o.hopUp() * o.k : 0), s = o.s || 0, b = o.was; if (!b) o.was = { x, y, s }; else { if (!go && (o.a ?? o.alpha ?? 1) > .03 && (Math.abs(x - b.x) + Math.abs(y - b.y) > far || Math.abs(s - b.s) * 120 > far || o instanceof Actor && o.spin)) go = true; b.x = x; b.y = y; b.s = s; } }
+    return go;
+  },
+};
 function frame(now) {
-  const dt = Math.min(.05, Math.max(.001, (now - clockLast) / 1000)); clockLast = now;
-  if (scene) { try { scene.update(dt); scene.draw(cx); } catch (e) { console.error('frame', e); } } else { cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#2f7f74'; cx.fillRect(0, 0, cv.width, cv.height); }
-  wipeDraw(cx, dt); requestAnimationFrame(frame);
+  Nap.next = requestAnimationFrame(frame); if (!Pace.due(now)) return; const dt = beat = Math.min(.07, Math.max(.001, (now - clockLast) / 1000)), shut = Pace.shut(); clockLast = now;
+  if (scene) { const S = scene; try { if (!shut) { S.update(dt); if (Pace.lively(S, dt)) Pace.until = Math.max(Pace.until, now + 120); UI.beat(S.t); } scene.draw(cx); } catch (e) { console.error('frame', e); } } else { cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#2f7f74'; cx.fillRect(0, 0, cv.width, cv.height); }
+  wipeDraw(cx, shut ? 0 : dt); Nap.tick(now, dt);
 }
+
+// ---- The nap. When nobody has touched the screen for a minute and a half, the light goes down, the star falls asleep and the music fades. Then nothing is painted and nothing sounds, so that an iPad that was left on the table saves its battery.
+// The next touch only wakes the game up, and the narrator says again what there is to do.
+const Nap = {
+  AFTER: 90000, k: 0, on: false, still: false, next: 0, heard: 0,
+  tick(now, dt) {
+    if (Sound.speaking) this.heard = now; if (!this.on && scene && !Wipe.k && !Wipe.to && !Pace.shut() && now - this.heard > 1500 && now - Pace.last > this.AFTER) { this.on = true; Sound.rest(true); }
+    this.k = clamp(this.k + (this.on ? dt / 1.8 : -dt / .5), 0, 1); if (this.k > 0) this.draw(cx); if (this.k >= 1) { this.still = true; cancelAnimationFrame(this.next); document.documentElement.classList.add('nap'); }
+  },
+  // gives true when the touch has woken the game
+  wake() {
+    Pace.touch(); if (!this.on) return false; this.on = false; Sound.rest(false); document.documentElement.classList.remove('nap'); if (this.still) { this.still = false; clockLast = performance.now(); this.next = requestAnimationFrame(frame); }
+    const S = scene; if (S && S.w && S.line && !S.w.quiet) { S.idle = 0; Sound.say(S.line); } return true;
+  },
+  // the picture is lost when the screen turns round or when the iPad has put the page away: paint it once more
+  again() { if (this.still && scene) { scene.draw(cx); this.draw(cx); } },
+  draw(g) {
+    const { S, dpr, L, T, vw, vh } = View, k = Ease.soft(this.k); g.setTransform(S * dpr, 0, 0, S * dpr, -L * S * dpr, -T * S * dpr); g.globalAlpha = .6 * k; g.fillStyle = '#1f2c4a'; g.fillRect(L - 4, T - 4, vw + 8, vh + 8); g.globalAlpha = k; const y = 420 - 14 * (1 - k); g.drawImage(glow, 210, y - 190, 380, 380); star(g, 400, y, 1.75, true);
+    g.strokeStyle = '#fff6dc'; g.lineCap = g.lineJoin = 'round'; for (const [x, up, s] of [[476, 74, 11], [512, 116, 15], [556, 170, 20]]) { g.lineWidth = s * .42; g.beginPath(); g.moveTo(x - s, y - up - s); g.lineTo(x + s, y - up - s); g.lineTo(x - s, y - up + s); g.lineTo(x + s, y - up + s); g.stroke(); } g.globalAlpha = 1;
+  },
+};
+addEventListener('pointerdown', e => { if (Nap.wake() && e.target === cv) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); addEventListener('keydown', () => Nap.wake(), true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) Nap.again(); });
 
 // ---- touch: every finger counts, because small hands often rest on the screen
 const at = e => [e.clientX / View.S + View.L, e.clientY / View.S + View.T];

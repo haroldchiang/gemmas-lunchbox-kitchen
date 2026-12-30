@@ -23,10 +23,12 @@ const lidOver = (g, p) => { const at = Boxes.spots(p.look); for (const [i, k] of
 
 // ---- the last choice on the shelf: a plain lid, dabs of paint and a brush
 function paintTile(g, p) {
+  const k = View.S * View.dpr * p.s; sprite(g, p, 'tile', k, [-326, -230, 326, 262], tilePaint); g.save(); g.translate(70, 34); g.rotate(-.78 + Math.sin((p.t || 0) * 2.2) * .07); sprite(g, p.brush || (p.brush = {}), 'brush', k, [-160, -52, 262, 62], brushPaint); g.restore();
+}
+function tilePaint(g) {
   g.save(); g.shadowColor = 'rgba(50,25,8,.4)'; g.shadowBlur = 18; g.shadowOffsetY = 12; g.fillStyle = '#fff8e8'; g.beginPath(); g.roundRect(-286, -200, 572, 400, 82); g.fill(); g.restore();
   g.strokeStyle = '#d79a52'; g.lineWidth = 9; g.setLineDash([30, 24]); g.lineCap = 'round'; g.beginPath(); g.roundRect(-256, -170, 512, 340, 60); g.stroke(); g.setLineDash([]);
   [['#e0554a', -160, -74], ['#f3b63c', -34, -106], ['#7fb45c', 92, -88], ['#5b9fd0', -176, 58], ['#b48ad8', -62, 98]].forEach(([c, x, y], i) => { const q = g.createRadialGradient(x - 14, y - 16, 4, x, y, 52); q.addColorStop(0, rgba([...hex(c).map(v => Math.min(255, v + 60)), 1])); q.addColorStop(.5, c); q.addColorStop(1, c); g.fillStyle = q; g.beginPath(); for (let k = 0; k <= 24; k++) { const a = k / 24 * TAU, r = 46 + Math.sin(a * 3 + i * 2) * 5; k ? g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : g.moveTo(x + r, y); } g.fill(); });
-  g.save(); g.translate(70, 34); g.rotate(-.78 + Math.sin((p.t || 0) * 2.2) * .07); brushPaint(g); g.restore();
 }
 function brushPaint(g) {
   g.shadowColor = 'rgba(50,25,8,.35)'; g.shadowBlur = 10; g.shadowOffsetY = 8; let q = g.createLinearGradient(0, -20, 0, 20); q.addColorStop(0, '#f0b26a'); q.addColorStop(1, '#a95f26'); g.fillStyle = q; g.beginPath(); g.moveTo(0, -17); g.quadraticCurveTo(150, -26, 226, -7); g.quadraticCurveTo(238, 0, 226, 7); g.quadraticCurveTo(150, 26, 0, 17); g.closePath(); g.fill(); g.shadowColor = 'transparent';

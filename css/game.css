@@ -11,9 +11,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid 
 .big { width: 148px; height: 148px; padding: 20px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffc56e, #f2873b 55%, #d9622c); box-shadow: 0 10px 0 #a8431d, 0 18px 26px rgba(60, 30, 10, .4), inset 0 0 0 6px rgba(255, 255, 255, .5); transition: transform .12s; }
 .big:active { transform: translateY(7px); }
 .big.pale { background: radial-gradient(circle at 34% 28%, #fffdf6, #ffeccb 60%, #f3d6a4); box-shadow: 0 10px 0 #c79a5c, 0 18px 26px rgba(60, 30, 10, .35), inset 0 0 0 6px #fff; }
-#play, #again { position: absolute; left: 50%; bottom: max(40px, calc(var(--b) + 8.600vh)); margin-left: -74px; animation: beat 1.7s ease-in-out infinite; }
+#play, #again { position: absolute; left: 50%; bottom: max(40px, calc(var(--b) + 8.600vh)); margin-left: -74px; will-change: scale; }      /* they grow and shrink a little with every picture of the stage (UI.beat), because an animation of their own would keep the screen at sixty pictures a second */
 #again { bottom: auto; margin-top: -74px; }
-@keyframes beat { 50% { scale: 1.07; } }
+.nap * { animation-play-state: paused !important; }
 
 .round, .small { position: absolute; padding: 11px; border-radius: 50%; background: rgba(255, 250, 238, .94); box-shadow: 0 4px 0 rgba(150, 100, 50, .55), 0 8px 14px rgba(60, 30, 10, .25); }
 .round { width: 76px; height: 76px; top: max(18px, calc(var(--t) + 6px)); }
@@ -31,7 +31,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid 
 #ver { position: fixed; margin: 0; right: calc(max(12px, var(--r)) + 6px); bottom: calc(max(8px, var(--b)) + 2px); padding: 2px 9px; border-radius: 10px; background: rgba(255, 250, 238, .78); color: var(--ink); font-size: 13px; }
 
 /* the narrator's words: letters with a dark edge and a soft shadow, and no panel behind them, so that they can be read over every picture */
-#caption { position: absolute; left: max(26px, calc(var(--l) + 12px)); right: max(26px, calc(var(--r) + 12px)); bottom: max(10px, calc(var(--b) + 4px)); margin: -.14em -.2em -.24em; padding: .14em .2em .24em; font-size: clamp(16px, min(3.600vw, 4.200vh), 36px); font-weight: 800; line-height: 1.18; text-align: center; text-wrap: balance; color: #fff; -webkit-text-stroke: .24em #4a2410; paint-order: stroke fill; filter: drop-shadow(0 .06em .1em rgba(50, 22, 6, .55)); pointer-events: none; opacity: 0; transition: opacity .3s; }
+#caption { position: absolute; left: max(26px, calc(var(--l) + 12px)); right: max(26px, calc(var(--r) + 12px)); bottom: max(10px, calc(var(--b) + 4px)); margin: -.14em -.2em -.24em; padding: .14em .2em .24em; font-size: clamp(16px, min(3.600vw, 4.200vh), 36px); font-weight: 800; line-height: 1.18; text-align: center; text-wrap: balance; color: #fff; -webkit-text-stroke: .24em #4a2410; paint-order: stroke fill; pointer-events: none; opacity: 0; transition: opacity .3s; }
+#caption span { display: block; margin: -.14em -.2em -.24em; padding: .14em .2em .24em; filter: drop-shadow(0 .06em .1em rgba(50, 22, 6, .55)); }      /* the shadow belongs to the part inside: it is painted once with the words, and not again with every picture behind them */
 #caption.on { opacity: 1; transition: opacity .12s; }
 
 .sheet { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(47, 60, 50, .55); }
@@ -45,12 +46,12 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid 
 .text { min-height: 46px; padding: 8px 20px; border-radius: 23px; background: var(--teal); color: #fff; font-weight: 700; }
 
 #load { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #2f7f74; color: #fff6dc; font-size: 20px; transition: opacity .4s; }
-#load.gone { opacity: 0; pointer-events: none; }
+#load.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .4s, visibility 0s .4s; }      /* hidden, and not only clear: otherwise its bubbles would go on rising unseen and keep the iPad busy */
+#load.gone .pot i { animation-play-state: paused; }
 .pot { position: relative; width: 120px; height: 66px; margin-top: 60px; border-radius: 12px 12px 46px 46px; background: linear-gradient(100deg, #b06a3c, #7a4122); } .pot::before { content: ""; position: absolute; left: -10px; right: -10px; top: -9px; height: 18px; border-radius: 9px; background: #8f5230; }
 .pot i { position: absolute; bottom: 82px; width: 15px; height: 15px; border-radius: 50%; background: #fff6dc; animation: up 1.4s infinite ease-in; } .pot i:nth-child(1) { left: 24px; } .pot i:nth-child(2) { left: 53px; animation-delay: .45s; } .pot i:nth-child(3) { left: 82px; animation-delay: .9s; }
 @keyframes up { 0% { transform: translateY(14px) scale(.5); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-46px) scale(1.15); opacity: 0; } }
 @media (max-height: 520px) { .big { width: 104px; height: 104px; padding: 14px; } #play, #again { margin-left: -52px; } #again { margin-top: -52px; } .round { width: 60px; height: 60px; padding: 9px; } .small { top: calc(max(18px, calc(var(--t) + 6px)) + 72px); } }
-@media (prefers-reduced-motion: reduce) { #play, #again { animation: none; } }
 
 /* every dish with its allergens and its recipe */
 .list { margin: 6px 0 4px; border-top: 1px solid rgba(122, 74, 42, .22); }

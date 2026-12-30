@@ -19,7 +19,7 @@ function needBubble(g, pic) {
 async function shopping(S, list, extra) {
   const spare = [...extra], ROOMY = 10, FEW = 4; await need(spare.slice(0, 7).map(q => q.pic));
   const back = S.prop('basket_back', 400, 776, { s: .86, z: 10 }), front = S.prop('basket_front', 400, 776, { s: .86, z: 20 }), rumi = S.actor('rumi', 0, 0, .7, { z: 24 }), pal = S.actor(Game.friend, 0, 0, .7, { z: 24 }), want = {}; S.strip = new Strip(list.map(q => q.pic), true);
-  const bubble = S.add(new Prop(null, 0, 0, { z: 26, s: 0, w: 170, h: 170, bob: 4, paint: g => needBubble(g, want.pic) }));
+  const bubble = S.add(new Prop(null, 0, 0, { z: 26, s: 0, w: 170, h: 170, bob: 4, paint: (g, p) => sprite(g, p, want.pic + !!ART[want.pic], View.S * View.dpr, [-116, -100, 116, 148], q => needBubble(q, want.pic)) }));
   // two shelves of five. On a wide screen the friends stand in front of the ends of the lower one, and the bubble has the right end of the upper one
   const stand = p => { const low = p.at > 4, i = p.at % 5, from = View.wide ? low ? View.L + 236 : -142 : 20, step = View.wide ? low ? (View.vw - 474) / 5 : 180 : 152, w = Math.min(168, step - 10), a = p.art, x = from + (i + .5) * step, s = Math.min((p.food.k || 1) * .98, w / a.w, 178 / a.h); return { x: x + (a.ax - a.w / 2) * s, y: (low ? 492 : 254) - Math.max(0, a.h - a.ay - 34) * s, s, r: 0, z: 5 }; };
   const items = [], put = (food, at, pop) => { const p = S.prop(food.pic, 0, 0, { z: 5, food, at }); p.home = stand(p); Object.assign(p, p.home); items.push(p); if (pop) { p.s = 0; S.to(p, { s: p.home.s }, .4, Ease.back); } return p; };
