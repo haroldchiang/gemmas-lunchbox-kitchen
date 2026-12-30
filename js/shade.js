@@ -57,7 +57,7 @@ const Shade = (() => {
     if (a.noShadow) return true; const k = 1 - Math.min(.4, hop / 400); g.save(); g.globalAlpha *= .42 * k; g.translate(fl * (10 + hop * .5), 2); g.transform(fl * (1 + ball * .1), 0, -.62 * (1 - ball * .5), .3 * (1 - ball * .55), 0, 0); g.drawImage(m.c, -m.ax, -m.ay, m.w, m.h); g.restore();
     spot(g, fl * 14, -2, (232 - hop * .5) * k, 46 * k, .72 * k); return true;
   }
-  const OUT = /garden|picnic|seaside/, OPEN = /night_market|italian_courtyard|river_market|seaside|veranda|garden|picnic/;
+  const OUT = /garden|picnic|seaside|harbour/, OPEN = /night_market|italian_courtyard|river_market|seaside|veranda|garden|picnic|harbour/;
   // the arm's own shadow on the body, and the paws on the edge of the worktop
   const arm = (g, id, side, a, sx, sy, x = 98, y = -270) => { const m = !off && of(id + '_arm'); if (!m) return; g.save(); g.globalAlpha *= .26; g.translate(side * x + 9, y + 12); if (side > 0) g.scale(-1, 1); g.rotate(a); g.drawImage(m.c, -m.ax * sx, -m.ay * sy, m.w * sx, m.h * sy); g.restore(); };
 

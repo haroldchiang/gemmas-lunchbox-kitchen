@@ -1,7 +1,7 @@
 // Sound: the narrator, the music and the effects, all through Web Audio so that each has its own volume on an iPad.
 const Sound = (() => {
   const LOOP = { morning: 38.4, twinkle: 360 / 7, spring: 52.8, lullaby: 720 / 19, plum: 540 / 11,                 // exact length of each tune in seconds
-    asia_japan: 62.4773, asia_taiwan: 60.0907, asia_singapore: 60.0843, asia_china: 64.7164, asia_palace: 69.3529, asia_korea: 58.9184, asia_vietnam: 63.6323, asia_thailand: 66.3275, asia_india: 49.6176, folk_italy: 63.6323, folk_greece: 64.75, folk_france: 65.9193, folk_spain: 63.5681, folk_poland: 66.4079, folk_britain: 66.4079, folk_jamaica: 65.534, folk_mexico: 64.905, folk_usa: 62.54, folk_canada: 58.0133 };
+    asia_japan: 62.4773, asia_taiwan: 60.0907, asia_singapore: 60.0843, asia_china: 64.7164, asia_palace: 69.3529, asia_korea: 58.9184, asia_vietnam: 63.6323, asia_thailand: 66.3275, asia_india: 49.6176, folk_italy: 63.6323, folk_greece: 64.75, folk_france: 65.9193, folk_spain: 63.5681, folk_poland: 66.4079, folk_britain: 66.4079, folk_jamaica: 65.534, folk_mexico: 64.905, folk_usa: 62.54, folk_canada: 58.0133, folk_denmark: 62.6248, folk_england: 67.2933 };
   const on = { music: true, voice: true, sfx: true }, buf = new Map(), wait = new Map(), loops = new Map(), last = new Map();
   let ctx = null, all, gMusic, gDuck, gVoice, gSfx, tune = null, want = null, talk = null, timer = 0, asleep = false;
   const file = n => 'audio/' + n;

@@ -5,7 +5,7 @@
 //   await Garnish.rice(K, name)      after a step in the rice ball round
 // Load it after dishes.js and sides.js (it uses waiting, foodProp, clearTable, shapeOf and saucer) and before main.js.
 const Garnish = (() => {
-  const META = /*META*/{"gar_mushroom":{"w":120,"h":120,"ax":60,"ay":60},"gar_pepper":{"w":124,"h":116,"ax":62,"ay":58},"gar_olive":{"w":100,"h":96,"ax":50,"ay":48},"gar_naruto":{"w":124,"h":116,"ax":62,"ay":58},"gar_butter":{"w":104,"h":90,"ax":52,"ay":45},"gar_sprouts":{"w":116,"h":92,"ax":58,"ay":46},"gar_fishball":{"w":100,"h":104,"ax":50,"ay":52},"gar_lotus":{"w":124,"h":112,"ax":62,"ay":56},"gar_corn":{"w":96,"h":100,"ax":48,"ay":50},"gar_dumpling":{"w":116,"h":88,"ax":58,"ay":44},"gar_tomato":{"w":126,"h":112,"ax":63,"ay":56},"gar_broccoli":{"w":96,"h":112,"ax":48,"ay":56},"gar_cucumber":{"w":112,"h":104,"ax":56,"ay":52},"gar_gim":{"w":116,"h":100,"ax":58,"ay":50},"gar_kimchi":{"w":116,"h":92,"ax":58,"ay":46},"gar_ham":{"w":128,"h":104,"ax":64,"ay":52},"gar_cheese":{"w":112,"h":88,"ax":56,"ay":44},"gar_anchovy":{"w":120,"h":80,"ax":60,"ay":40},"gar_chicken":{"w":116,"h":92,"ax":58,"ay":46},"gar_strawberry":{"w":104,"h":120,"ax":52,"ay":60},"gar_raspberry":{"w":92,"h":108,"ax":46,"ay":54},"gar_eyes":{"w":130,"h":60,"ax":65,"ay":30},"gar_happyeyes":{"w":130,"h":54,"ax":65,"ay":27},"gar_mouth":{"w":100,"h":56,"ax":50,"ay":28},"gar_whiskers":{"w":200,"h":60,"ax":100,"ay":30},"gar_ears":{"w":200,"h":84,"ax":100,"ay":42},"gar_cheeks":{"w":150,"h":50,"ax":75,"ay":25},"gar_b_corn":{"w":26,"h":26,"ax":13,"ay":13},"gar_b_pea":{"w":26,"h":26,"ax":13,"ay":13},"gar_b_sesame":{"w":18,"h":18,"ax":9,"ay":9},"gar_b_onion":{"w":24,"h":24,"ax":12,"ay":12},"gar_b_almond":{"w":40,"h":30,"ax":20,"ay":15},"gar_bell":{"w":150,"h":130,"ax":75,"ay":72}}/*END*/;
+  const META = /*META*/{"gar_smegg":{"w":116,"h":100,"ax":58,"ay":48},"gar_smradish":{"w":108,"h":96,"ax":54,"ay":46},"gar_mushroom":{"w":120,"h":120,"ax":60,"ay":60},"gar_pepper":{"w":124,"h":116,"ax":62,"ay":58},"gar_olive":{"w":100,"h":96,"ax":50,"ay":48},"gar_naruto":{"w":124,"h":116,"ax":62,"ay":58},"gar_butter":{"w":104,"h":90,"ax":52,"ay":45},"gar_sprouts":{"w":116,"h":92,"ax":58,"ay":46},"gar_fishball":{"w":100,"h":104,"ax":50,"ay":52},"gar_lotus":{"w":124,"h":112,"ax":62,"ay":56},"gar_corn":{"w":96,"h":100,"ax":48,"ay":50},"gar_dumpling":{"w":116,"h":88,"ax":58,"ay":44},"gar_tomato":{"w":126,"h":112,"ax":63,"ay":56},"gar_broccoli":{"w":96,"h":112,"ax":48,"ay":56},"gar_cucumber":{"w":112,"h":104,"ax":56,"ay":52},"gar_gim":{"w":116,"h":100,"ax":58,"ay":50},"gar_kimchi":{"w":116,"h":92,"ax":58,"ay":46},"gar_ham":{"w":128,"h":104,"ax":64,"ay":52},"gar_cheese":{"w":112,"h":88,"ax":56,"ay":44},"gar_anchovy":{"w":120,"h":80,"ax":60,"ay":40},"gar_chicken":{"w":116,"h":92,"ax":58,"ay":46},"gar_strawberry":{"w":104,"h":120,"ax":52,"ay":60},"gar_raspberry":{"w":92,"h":108,"ax":46,"ay":54},"gar_eyes":{"w":130,"h":60,"ax":65,"ay":30},"gar_happyeyes":{"w":130,"h":54,"ax":65,"ay":27},"gar_mouth":{"w":100,"h":56,"ax":50,"ay":28},"gar_whiskers":{"w":200,"h":60,"ax":100,"ay":30},"gar_ears":{"w":200,"h":84,"ax":100,"ay":42},"gar_cheeks":{"w":150,"h":50,"ax":75,"ay":25},"gar_b_corn":{"w":26,"h":26,"ax":13,"ay":13},"gar_b_pea":{"w":26,"h":26,"ax":13,"ay":13},"gar_b_sesame":{"w":18,"h":18,"ax":9,"ay":9},"gar_b_onion":{"w":24,"h":24,"ax":12,"ay":12},"gar_b_almond":{"w":40,"h":30,"ax":20,"ay":15},"gar_bell":{"w":150,"h":130,"ax":75,"ay":72}}/*END*/;
   Object.assign(window.SHARED_META = window.SHARED_META || {}, META);
 
   // ---- the toppings: s is the size on the food. A bit is shaken; n is how many fall in one go.
@@ -15,7 +15,7 @@ const Garnish = (() => {
     fishball: { s: .62, name: 'Fish balls' }, lotus: { s: .66, name: 'Lotus root' }, corn: { s: .62, name: 'Corn on the cob' }, dumpling: { s: .66, name: 'Dumplings' },
     tomato: { s: .72, name: 'Tomato' }, broccoli: { s: .62, name: 'Broccoli' }, peas: { bit: 'b_pea', s: .66, n: 14, name: 'Peas', sound: 'sprinkle' },
     cucumber: { s: .62, name: 'Cucumber' }, gim: { s: .8, name: 'Seaweed' }, kimchi: { s: .66, name: 'Kimchi' }, sesame: { bit: 'b_sesame', s: .72, n: 26, name: 'Sesame seeds', sound: 'sprinkle' },
-    ham: { s: .78, name: 'Ham' }, cheese: { s: .7, name: 'Cheese' }, anchovy: { s: .76, name: 'Anchovies' }, chicken: { s: .66, name: 'Chicken' },
+    smegg: { s: .8, name: 'Egg' }, smradish: { s: .7, name: 'Radish' }, ham: { s: .78, name: 'Ham' }, cheese: { s: .7, name: 'Cheese' }, anchovy: { s: .76, name: 'Anchovies' }, chicken: { s: .66, name: 'Chicken' },
     strawberry: { s: .56, name: 'Strawberries' }, raspberry: { s: .56, name: 'Raspberries' }, almonds: { bit: 'b_almond', s: .62, n: 16, name: 'Flaked almonds', sound: 'sprinkle' },
     sugar: { bit: 'snow', s: 1, n: 46, name: 'Icing sugar', sound: 'sprinkle' }, onion: { bit: 'b_onion', s: .74, n: 18, name: 'Spring onion', sound: 'sprinkle' },
   };
@@ -29,6 +29,7 @@ const Garnish = (() => {
     hot_pot: { step: 'noodles', items: ['fishball', 'lotus', 'corn', 'dumpling'], zone: [0, 0, 186, 78], maps: { dish_hot_pot: [{ z: [0, -212, 146, 58], k: .82 }], hold_hot_pot: [{ z: [0, -60, 34, 12], at: [[-30, -60], [28, -58], [0, -52]], k: .46 }] } },
     ramen: { step: 'toppings', out: true, bell: 396, items: ['naruto', 'corn_bits', 'butter', 'sprouts'], zone: [0, -192, 160, 62], maps: { hold_ramen: [{ z: [0, -56, 36, 11], at: [[-34, -54], [34, -56], [4, -49]], k: .4, bits: 9 }] } },
     bibimbap: { step: 'mix', out: true, items: ['cucumber', 'gim', 'kimchi', 'sesame'], zone: [0, -176, 160, 76], maps: { hold_bibimbap: [{ z: [0, -66, 40, 22], at: [[-34, -56], [35, -58], [2, -46]], k: .44, bits: 12 }], pack_bibimbap: [{ z: [0, 0, 100, 92], k: .72 }] } },
+    smorrebrod: { step: 'own', bell: 392, items: ['smegg', 'tomato', 'cucumber', 'smradish'], work: 'smor_own2', zone: [0, -4, 112, 72], maps: { smor_own2: [{ z: [0, -4, 112, 72] }], dish_smorrebrod: [{ z: [92, -114, 61, 44], k: .56 }], hold_smorrebrod: [{ z: [0, -60, 34, 24], at: [[-27, -72], [26, -68], [1, -44]], k: .6 }], pack_smorrebrod: [{ z: [72, 60, 50, 35], k: .46 }] } },
     pan_con_tomate: { step: 'top', out: true, items: ['ham', 'cheese', 'anchovy'], zone: [-8, -128, 158, 88], maps: { hold_pan_con_tomate: [{ z: [0, -58, 30, 18], at: [[-19, -66], [20, -48]], k: .72 }], pack_pan_con_tomate: [{ z: [0, 0, 90, 90], at: [[-68, -76], [72, -76], [-65, 62], [70, 62]], k: .98 }] } },
     poutine: { step: 'curds', out: true, bell: 392, items: ['chicken', 'peas', 'mushroom'], zone: [0, -178, 146, 62], maps: { hold_poutine: [{ z: [0, -60, 36, 15], at: [[-26, -58], [24, -62], [0, -48]], k: .44, bits: 10 }], pack_poutine: [{ z: [0, 0, 92, 62], k: .78 }] } },
     scones: { step: 'fill', out: true, bell: 368, items: ['strawberry', 'raspberry'], zone: [-10, -92, 170, 62], maps: { hold_scones: [{ z: [0, -54, 30, 14], at: [[-24, -50], [25, -48], [2, -62]], k: .6 }], pack_scones: [{ z: [64, 62, 30, 30], at: [[38, 62], [90, 58], [64, 92]], k: .78 }] } },
@@ -97,6 +98,12 @@ const Garnish = (() => {
     food.over = g => { for (const e of on) one(g, e, zx + e.u * rx, oy + zy + e.v * ry + (e.up || 0), e.k ?? 1); };
     // a place on the food for a point on the stage, never over the edge
     const spot = (x, y) => { let u = (x - Z.x) / rx, v = (y - Z.y) / ry; const q = Math.hypot(u, v); if (q > .92) { u *= .92 / q; v *= .92 / q; } return { u, v }; };
+    // a piece that comes down on another one slides to the nearest clear place, so that everything that was chosen can be seen
+    const free = (t, q) => {
+      const a = ART[picOf(t)], need = T[t].s * (a.w + a.h) * .36, whole = on.filter(e => e.goal).map(e => e.goal), gap = (u, v) => Math.min(999, ...whole.map(e => Math.hypot((u - e.u) * rx, (v - e.v) * ry))); let best = q, most = gap(q.u, q.v); if (most >= need) return q; const turn = Math.random() * TAU;
+      for (let r = 14; r < 150; r += 10) for (let i = 0; i < 12; i++) { const u = q.u + Math.cos(turn + i * TAU / 12) * r / rx, v = q.v + Math.sin(turn + i * TAU / 12) * r / ry; if (Math.hypot(u, v) > .92) continue; const g = gap(u, v); if (g >= need) return { u, v }; if (g > most) { most = g; best = { u, v }; } }
+      return best;
+    };
     const list = plates(S, d.items), told = {}; let count = 0, b = null, bits = 0; await S.wait(.8); S.ask('gar_' + id); pal.act('peek', { dir: 1 });
     const over = (p, inn, dt) => { // a dish of small things is tipped and shaken for as long as it is over the food
       if (!p.bit) return; const live = inn && p.shed < T[p.gar].n && bits < MAXBITS; p.r += ((live ? Math.sin(S.t * 26) * .13 + .3 : 0) - p.r) * Math.min(1, dt * 14); if (!live) return; p.acc += dt * 26;
@@ -109,7 +116,7 @@ const Garnish = (() => {
       count++; S.line = null;
       if (got.bit) { got.shed = got.acc = 0; S.to(got, { r: 0 }, .15); S.slideHome(got); }
       else {
-        const m = got.mid(), e = { id: got.gar, ...spot(m.x, m.y), r: rand(-.35, .35), flip: Math.random() < .5, k: 1.16 }; if (/broccoli|corn|strawberry|raspberry|butter|cheese/.test(got.gar)) { e.r *= .4; e.flip = false; } on.push(e); S.to(e, { k: 1 }, .3, Ease.back); Sound.sfx(id === 'hot_pot' || id === 'ramen' ? 'plop' : 'squish', { vol: .75, rate: 1 + count * .03 });
+        const m = got.mid(), q = spot(m.x, m.y), e = { id: got.gar, ...q, r: rand(-.35, .35), flip: Math.random() < .5, k: 1.16, goal: free(got.gar, q) }; if (/broccoli|corn|strawberry|raspberry|butter|cheese/.test(got.gar)) { e.r *= .4; e.flip = false; } on.push(e); S.to(e, { k: 1, ...e.goal }, .3, Ease.back); Sound.sfx(id === 'hot_pot' || id === 'ramen' ? 'plop' : 'squish', { vol: .75, rate: 1 + count * .03 });
         if (id === 'hot_pot') for (let i = 0; i < 7; i++) S.puff('fx_drop', m.x + rand(-24, 24), m.y, { vx: rand(-90, 90), vy: rand(-180, -80), g: 680, life: .5, s: rand(.2, .36), z: 41 });
         Object.assign(got, { x: got.back.x, y: got.back.y, r: 0, s: 0 }); S.layer(got, got.back.z); S.to(got, { s: got.back.s }, .35, Ease.back);
       }
@@ -118,7 +125,7 @@ const Garnish = (() => {
       const first = !told[got.gar]; told[got.gar] = true; if (first) { const said = S.say('gar_' + got.gar); if (count === 1) said.then(() => { if (S.w && !S.w.held && Game.garnish && Game.garnish.on === on && !S.line) S.ask('gar_more'); }); }
       if (!b) b = bell(S, d.bell); if (count > 1) S.line = 'gar_more';
     }
-    S.line = null; if (b && count >= MAX && !b.gone) ring(S, b, pal, rumi); list.away(); for (const e of on) { e.up = 0; e.k = 1; } await S.wait(.25); food.squish(2); S.hearts(400, 470, 4); await S.say('gar_done'); paint(id); if (d.out || d.work) food.over = null; await S.wait(.2);
+    S.line = null; if (b && count >= MAX && !b.gone) ring(S, b, pal, rumi); list.away(); for (const e of on) Object.assign(e, { up: 0, k: 1 }, e.goal); await S.wait(.25); food.squish(2); S.hearts(400, 470, 4); await S.say('gar_done'); paint(id); if (d.out || d.work) food.over = null; await S.wait(.2);
   }
 
   // ================================================================ a face for the rice balls, cut from nori, carrot and ham. Every piece has its own place on the rice.

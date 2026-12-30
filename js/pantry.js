@@ -4,8 +4,8 @@
 // Foods that are not in the recipe, each with the foods that look too much like it to stand on the same shelf.
 const SPARE = {
   apple: ['tomato', 'tomatoes'], strawberries: ['scones_jam'], cucumber: ['hamburger_gherkins'], tomatoes: ['tomato', 'tomato_tin', 'pizza_sauce_bowl'], milk: ['cream', 'yoghurt', 'kaya_toast_coconut', 'coco_bread_coconut', 'roti_prata_milk'],
-  pan_honey: ['honey', 'roti_prata_ghee', 'stock'], pan_sweetcorn: ['sweetcorn'], pan_carrot: ['carrot'], pan_bread: ['bread', 'pan_con_tomate_loaf', 'hamburger_buns'], pan_mushrooms: ['mushrooms', 'hp_mushrooms'],
-  pan_cheddar: ['cheddar', 'parmesan', 'butter', 'mozzarella', 'elote_cotija', 'poutine_curds', 'ravioli_ricotta', 'tofu'], pan_lemon: ['lemon', 'lime'], pan_eggs: ['egg', 'eggs'], pan_potato: ['potato', 'ginger'], pan_prawns: ['prawns', 'spring_rolls_prawns'] };
+  pan_honey: ['honey', 'roti_prata_ghee', 'stock'], pan_sweetcorn: ['sweetcorn'], pan_carrot: ['carrot'], pan_bread: ['bread', 'pan_con_tomate_loaf', 'hamburger_buns', 'smor_rye'], pan_mushrooms: ['mushrooms', 'hp_mushrooms'],
+  pan_cheddar: ['cheddar', 'parmesan', 'butter', 'mozzarella', 'elote_cotija', 'poutine_curds', 'ravioli_ricotta', 'tofu'], pan_lemon: ['lemon', 'lime'], pan_eggs: ['egg', 'eggs'], pan_potato: ['potato', 'ginger'], pan_prawns: ['prawns', 'spring_rolls_prawns', 'smor_in_prawn'] };
 const mixed = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const spares = have => mixed(Object.keys(SPARE).filter(k => !have.includes(k) && !SPARE[k].some(q => have.includes(q)))).map(pic => ({ pic, no: 'no_' + pic.replace('pan_', '') }));
 

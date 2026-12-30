@@ -19,9 +19,9 @@ const Mealtime = (() => {
   const LIFT = { ramen: '#f0cf7c', beef_noodle_soup: '#ecd6a0', pad_thai: '#dc9a50', hot_pot: '#f1dca2' };
   const TOOL = { teriyaki_chicken: 'chopsticks', cabbage: 'chopsticks', ravioli: 'fork', trofie_pesto: 'fork', poutine: 'fork', macaroni_cheese: 'fork' };      // other bowls: a spoon
   const way = id => LIFT[id] ? 'lift' : id === 'spaghetti' ? 'twirl' : BOWL[id] ? 'feed' : 'chomp';
-  const COOL = ['onigiri', 'afternoon_tea', 'scones', 'pineapple_cake', 'pain_au_chocolat', 'kaya_toast', 'coco_bread', 'koulouri', 'pan_con_tomate', 'tamagoyaki', 'spring_rolls'];      // nothing to blow on
+  const COOL = ['onigiri', 'smorrebrod', 'afternoon_tea', 'scones', 'pineapple_cake', 'pain_au_chocolat', 'kaya_toast', 'coco_bread', 'koulouri', 'pan_con_tomate', 'tamagoyaki', 'spring_rolls'];      // nothing to blow on
   // sauce round a messy mouth: always orange, yellow, green, brown or white, so that it can never look like a scratch
-  const SAUCE = { spaghetti: '#f08a3c', lasagne: '#f08a3c', pizza: '#f08a3c', ravioli: '#f08a3c', trofie_pesto: '#7fa838', butter_chicken: '#f0983a', mapo_tofu: '#ee8a3a', bibimbap: '#ee8a3a', hamburger: '#f4bd3a', macaroni_cheese: '#f6bd42', elote: '#fbeec6', poutine: '#96602f', scones: '#fff6e4', afternoon_tea: '#fff6e4', pan_con_tomate: '#f0984a', pierogi: '#fbf0d8', kaya_toast: '#a9b84c', ramen: '#c88a42', beef_noodle_soup: '#a8693a', pad_thai: '#d98f42', hot_pot: '#c88a42', cabbage: '#a8733c', teriyaki_chicken: '#8f5426' };
+  const SAUCE = { spaghetti: '#f08a3c', lasagne: '#f08a3c', pizza: '#f08a3c', ravioli: '#f08a3c', trofie_pesto: '#7fa838', butter_chicken: '#f0983a', mapo_tofu: '#ee8a3a', bibimbap: '#ee8a3a', hamburger: '#f4bd3a', macaroni_cheese: '#f6bd42', elote: '#fbeec6', poutine: '#96602f', scones: '#fff6e4', afternoon_tea: '#fff6e4', pan_con_tomate: '#f0984a', smorrebrod: '#fdf0c0', pierogi: '#fbf0d8', kaya_toast: '#a9b84c', ramen: '#c88a42', beef_noodle_soup: '#a8693a', pad_thai: '#d98f42', hot_pot: '#c88a42', cabbage: '#a8733c', teriyaki_chicken: '#8f5426' };
 
   // ================================================================ the meal
   // o: card, cast, dish (the food on the table), box (the lunchbox with box.sides; on the picnic it is the dish as well),

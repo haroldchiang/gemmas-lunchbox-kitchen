@@ -1,6 +1,6 @@
 # Gemma's lunchbox kitchen
 
-A cooking game for children aged 3 to 4. Nine animal friends find the ingredients, cook 34 dishes step by step, pack a lunchbox and eat together. It is made for an iPad and also runs in a browser on a computer.
+A cooking game for children aged 3 to 4. Nine animal friends find the ingredients, cook 35 dishes step by step, pack a lunchbox and eat together. It is made for an iPad and also runs in a browser on a computer.
 
 **Play:** https://haroldchiang.github.io/gemmas-lunchbox-kitchen/
 

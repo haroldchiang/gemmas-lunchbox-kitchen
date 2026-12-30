@@ -91,6 +91,8 @@ window.ART_META = {
 };
 window.SHARED_META = {
   "apple": {"w":210.0,"h":224.0,"ax":105.0,"ay":195.0},
+  "bg_danish_harbour": {"w":1760.0,"h":1320.0,"ax":880.0,"ay":660.0},
+  "bg_english_garden": {"w":1760.0,"h":1320.0,"ax":880.0,"ay":660.0},
   "bg_family_table": {"w":1760.0,"h":1320.0,"ax":880.0,"ay":660.0},
   "bg_hanok": {"w":1760.0,"h":1320.0,"ax":880.0,"ay":660.0},
   "bg_hawker_centre": {"w":1760.0,"h":1320.0,"ax":880.0,"ay":660.0},
@@ -107,6 +109,8 @@ window.SHARED_META = {
   "chilli": {"w":245.0,"h":189.0,"ax":117.28,"ay":164.32},
   "chopsticks": {"w":330.0,"h":430.0,"ax":62.0,"ay":370.0},
   "cooling_rack": {"w":740.0,"h":390.0,"ax":370.0,"ay":170.0},
+  "counter_danish_harbour": {"w":1760.0,"h":560.0,"ax":880.0,"ay":0.0},
+  "counter_english_garden": {"w":1760.0,"h":560.0,"ax":880.0,"ay":0.0},
   "counter_family_table": {"w":1760.0,"h":560.0,"ax":880.0,"ay":0.0},
   "counter_hanok": {"w":1760.0,"h":560.0,"ax":880.0,"ay":0.0},
   "counter_hawker_centre": {"w":1760.0,"h":560.0,"ax":880.0,"ay":0.0},
