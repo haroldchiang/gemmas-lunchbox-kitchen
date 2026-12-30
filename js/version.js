@@ -1,6 +1,7 @@
 // The version of the game. Raise it by 0.1 with every update of the page. The title screen, the grown-ups' corner and the download read it from here.
-window.GAME_VERSION = '2.1';
+window.GAME_VERSION = '2.2';
 window.GAME_NEWS = [
+  { v: '2.2', text: 'Whoever comes back from another app finds the game awake. Before, it could fall asleep at once after a longer break.' },
   { v: '2.1', text: 'The game needs less of the battery. It paints fewer pictures while nothing moves fast, keeps still things ready instead of painting them anew each time, and takes a nap when nobody plays: a touch wakes it. The short black flash between two rooms is gone.' },
   { v: '2.0', text: 'Everything that is touched stands further away from the edges of the screen, where an iPad listens for its own gestures, and the buttons have moved away from the corners. The narrator’s words can be read at the foot of the picture. A switch in this corner turns the subtitles off.' },
   { v: '1.9', text: 'Nothing gets lost any more. The glass of water in the rainbow surprise could slide below the picture when it was let go too early, and then the round could not go on. Now everything that is let go comes back to a place where it can be taken again, also when the iPad takes the finger away.' },

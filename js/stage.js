@@ -165,7 +165,7 @@ class Scene {
     if (w && w.kind === 'tap') { if (!w.timed) w.miss = Math.min(4, w.miss + 1); if (w.hint && w.hint.wobble) w.hint.wobble(.6); }
   }
   move(id, x, y) {
-    const p = this.touch.get(id); if (!p) return; const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (d < 1) return; Pace.touch(); p.x = x; p.y = y; const w = this.w; if (!w) return;
+    const p = this.touch.get(id); if (!p) return; const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (d < 1) return; if (Nap.on) Nap.wake(); else Pace.touch(); p.x = x; p.y = y; const w = this.w; if (!w) return;
     // a finger that came down beside a thing can still slide on to it
     if (w.kind === 'tap') { if (p.w === w && !w.timed && w.list.length < 3) { const got = this.nearest(w.list, x, y, 0, 1); if (got) this.answer(got.q); } return; }
     if (w.kind === 'drag') { if (w.held && w.id === id) { w.x = x; w.y = y; w.far = Math.max(w.far, Math.hypot(x - w.x0, y - w.y0)); this.idle = 0; } else if (!w.held && p.w === w) { const got = this.nearest(w.list, x, y, 0, 1); if (got) this.hold(id, got.q, x, y); } return; }
@@ -315,7 +315,8 @@ const Nap = {
   },
 };
 addEventListener('pointerdown', e => { if (Nap.wake() && e.target === cv) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); addEventListener('keydown', () => Nap.wake(), true);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) Nap.again(); });
+// back from another app: whoever comes back wants to play, so the time without a touch starts anew
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (Nap.on) Nap.again(); else Pace.touch(); });
 
 // ---- touch: every finger counts, because small hands often rest on the screen
 const at = e => [e.clientX / View.S + View.L, e.clientY / View.S + View.T];
