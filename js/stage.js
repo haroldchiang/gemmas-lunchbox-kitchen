@@ -84,8 +84,8 @@ class Scene {
   wait(sec) { return new Promise(ok => this.tm.push({ t: sec, ok })); }
   every(sec, fn) { const me = { t: 0, sec, fn, rep: true }; this.tm.push(me); me.stop = () => { me.dead = true; }; return me; }
   // ---- narrator
-  say(id) { return Sound.say(id); }                                    // a remark
-  ask(id) { this.line = id; this.idle = 0; this.asks = 0; return Sound.say(id); }     // an instruction, repeated if the child pauses
+  say(id) { return this.over ? new Promise(() => {}) : Sound.say(id); }                    // a remark. A scene that has been left (over) says no more, and whatever waits for its words waits for ever
+  ask(id) { this.line = id; this.idle = 0; this.asks = 0; return this.say(id); }     // an instruction, repeated if the child pauses
   // ---- particles
   puff(pic, x, y, p = {}) { this.fx.push(Object.assign({ pic, x, y, vx: 0, vy: 0, g: 0, life: 1, t: 0, s: 1, s1: null, r: 0, vr: 0, a: 1, z: 60, fade: .4 }, p)); if (this.fx.length > 260) this.fx.shift(); }
   burst(pic, x, y, n = 10, p = {}) { for (let i = 0; i < n; i++) { const a = i / n * TAU + rand(-.3, .3), v = rand(.6, 1.1) * (p.v || 260); this.puff(pic, x, y, { vx: Math.cos(a) * v, vy: Math.sin(a) * v - (p.up || 60), g: p.g ?? 380, life: rand(.7, 1.1), s: rand(.4, .9) * (p.s || 1), vr: rand(-4, 4), z: p.z || 60 }); } }
@@ -182,7 +182,7 @@ class Scene {
   release(id) { Pace.touch(); this.touch.delete(id); const w = this.w; if (!w) return; if (w.kind === 'drag') { if (w.held && w.id === id) this.letGo(); return; } if (w.kind === 'trace') { if (w.down && w.id === id) { w.down = false; if (w.p >= w.enough) this.finish(w); else if (w.p > .12) this.idle = 2.5; } return; } if (!this.touch.size) w.down = false; }
   // ---- friends: a gesture, a face and a noise together
   react(a, kind, o = {}) { a.act({ hello: 'wave', happy: 'cheer', wow: 'wow', giggle: 'giggle', munch: 'eat', sleepy: 'yawn', purr: 'tummy', hot: 'fan' }[kind] || kind, o); if (!o.quiet) this.noise(a, kind, o.vol); }
-  noise(a, kind, vol = 1) { Sound.sfx(a.id + '_' + kind, { vol, pan: clamp((a.x - 400) / 620, -1, 1), vary: .05, gap: .3 }); if (kind !== 'munch' && kind !== 'purr') a.voiceT = .5; }
+  noise(a, kind, vol = 1) { if (this.over) return; Sound.sfx(a.id + '_' + kind, { vol, pan: clamp((a.x - 400) / 620, -1, 1), vary: .05, gap: .3 }); if (kind !== 'munch' && kind !== 'purr') a.voiceT = .5; }
   // ---- each frame
   update(dt) {
     this.t += dt; this.pokeT -= dt;
@@ -198,7 +198,7 @@ class Scene {
   help(dt) {
     const w = this.w, h = this.hand; if (!w || w.quiet) { h.a = Math.max(0, h.a - dt * 5); this.idle = 0; return; }
     if (!Sound.speaking && !w.held) this.idle += dt; const show = this.idle > (this.asks ? 2 : 4) && !this.touch.size; h.a = clamp(h.a + (show ? dt * 3 : -dt * 6), 0, 1); h.p += dt; if (!show && h.a <= 0) h.p = 0;
-    if (this.idle > 9.5 && this.line && !Sound.speaking) { this.idle = 0; this.asks++; Sound.say(this.line); }
+    if (this.idle > 9.5 && this.line && !Sound.speaking) { this.idle = 0; this.asks++; this.say(this.line); }
     if (w.kind === 'tap') { const c = w.hint.mid ? w.hint.mid() : w.hint, k = (h.p % 1.25) / 1.25, push = k < .5 ? 1 - Ease.io(k * 2) : Ease.io(k * 2 - 1); h.x = c.x + 8 + push * 26; h.y = c.y + 10 + push * 40; h.s = 1 + push * .08; h.ring = k > .46 && k < .85 ? (k - .46) / .39 : 0; h.rx = c.x + 8; h.ry = c.y + 10; }
     else if (w.kind === 'drag' || w.kind === 'trace') { const k = h.p / 2 % 1, e = Ease.io(clamp((k - .16) / .58, 0, 1)), q = w.hint, a = w.kind === 'drag' ? q.mid() : (([x, y]) => ({ x, y }))(w.path(w.loose ? 0 : w.p)), t = w.kind === 'drag' ? w.to(q) : (([x, y]) => ({ x, y }))(w.path(1)); h.x = a.x + (t.x - a.x) * e + 8; h.y = a.y + (t.y - a.y) * e + 10; h.s = k < .1 ? 1.1 - k : k > .8 ? 1 + (k - .8) * .5 : 1; h.ring = k > .04 && k < .16 ? (k - .04) / .12 : 0; h.rx = a.x + 8; h.ry = a.y + 10; h.f = Math.min(1, k * 14, (1 - k) * 9); }
     else { const z = w.zone, k = h.p / 1.7 % 1, e = Ease.io(k), fade = Math.min(1, Math.min(k, 1 - k) * 7); h.ring = 0; h.s = 1; h.f = 1; if (w.way === 'circle') { h.x = z.x + Math.cos(h.p * 3.4) * z.rx * .7; h.y = z.y + Math.sin(h.p * 3.4) * z.ry * .7; } else if (w.way === 'any') { h.x = z.x + Math.sin(h.p * 5.2) * z.rx * .6; h.y = z.y + Math.sin(h.p * 2.6) * z.ry * .2; } else { const v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[w.way]; h.x = z.x + v[0] * z.rx * (e * 1.6 - .8); h.y = z.y + v[1] * z.ry * (e * 1.6 - .8); h.f = fade; } }
@@ -314,7 +314,9 @@ const Nap = {
     g.strokeStyle = '#fff6dc'; g.lineCap = g.lineJoin = 'round'; for (const [x, up, s] of [[476, 74, 11], [512, 116, 15], [556, 170, 20]]) { g.lineWidth = s * .42; g.beginPath(); g.moveTo(x - s, y - up - s); g.lineTo(x + s, y - up - s); g.lineTo(x - s, y - up + s); g.lineTo(x + s, y - up + s); g.stroke(); } g.globalAlpha = 1;
   },
 };
-addEventListener('pointerdown', e => { if (Nap.wake() && e.target === cv) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); addEventListener('keydown', () => Nap.wake(), true);
+addEventListener('pointerdown', e => { Nap.woke = Nap.wake(); if (Nap.woke && e.target === cv) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+// the touch that wakes the game does nothing else: a round button under the finger waits for the next touch
+addEventListener('click', e => { if (Nap.woke && e.target.closest && e.target.closest('.round')) { e.preventDefault(); e.stopImmediatePropagation(); } Nap.woke = false; }, true); addEventListener('keydown', () => Nap.wake(), true);
 // back from another app: whoever comes back wants to play, so the time without a touch starts anew
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (Nap.on) Nap.again(); else Pace.touch(); });
 
@@ -322,9 +324,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) retur
 const at = e => [e.clientX / View.S + View.L, e.clientY / View.S + View.T];
 // The iPad can take a finger away without saying so, for example when the Dock or a message slides in. The first finger that comes down again, or the page going out of sight, ends every older touch.
 const letAllGo = but => { if (scene) for (const id of [...scene.touch.keys()]) if (id !== but) scene.release(id); };
-cv.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); if (e.isPrimary) letAllGo(e.pointerId); if (scene && Wipe.k < .5) scene.press(e.pointerId, ...at(e)); });
+cv.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); if (e.isPrimary) letAllGo(e.pointerId); if (scene && !scene.over && Wipe.k < .5) scene.press(e.pointerId, ...at(e)); });
 for (const n of ['blur', 'pagehide']) addEventListener(n, () => letAllGo()); document.addEventListener('visibilitychange', () => { if (document.hidden) letAllGo(); });
-cv.addEventListener('pointermove', e => { if (!scene) return; const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const q of list.length ? list : [e]) scene.move(e.pointerId, ...at(q)); });
+cv.addEventListener('pointermove', e => { if (!scene || scene.over) return; const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const q of list.length ? list : [e]) scene.move(e.pointerId, ...at(q)); });
 for (const n of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(n, e => { if (scene) scene.release(e.pointerId); });
 for (const n of ['gesturestart', 'dblclick', 'contextmenu', 'selectstart', 'dragstart']) document.addEventListener(n, e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('.scroll')) e.preventDefault(); }, { passive: false });

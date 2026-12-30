@@ -10,6 +10,13 @@ const UI = {
   beat(t) { if (!this.calm) for (const id of ['play', 'again']) { const e = el(id); if (!e.hidden) e.style.scale = (1.035 - .035 * Math.cos(t * TAU / 1.7)).toFixed(4); } },
   show(id) { el(id).hidden = false; if (id === 'play') el('title').hidden = false; UI.put(); }, put() { if (View.S) { el('again').style.left = (600 - View.L) * View.S + 'px'; el('again').style.top = (592 - View.T) * View.S + 'px'; } }, hide(id) { el(id).hidden = true; if (id === 'play') el('title').hidden = true; },
   scene(name) { const on = name !== 'title'; el('home').hidden = el('repeat').hidden = !on; el('grown').hidden = false; el('again').hidden = true; if (on) { el('play').hidden = true; el('title').hidden = true; } },
+  // The arrow beside the house leads one choice back, so that the child can choose again. to: what waits there (friend, dream, menu or box; nothing when it is only one step back), and act: what to do.
+  // lost: gives true when something would be lost, and then the game asks first. Without an act there is no arrow.
+  onBack: null, lost: null, TO: { friend: 'Go back and choose another friend', dream: 'Go back and choose another dish', menu: 'Go back to the picture menu', box: 'Go back and choose another lunchbox' },
+  back(to, act, lost) { const b = el('back'); this.onBack = act || null; this.lost = lost || null; b.classList.remove('look'); if (act) { if (to) b.dataset.to = to; else delete b.dataset.to; b.setAttribute('aria-label', this.TO[to] || 'Go back one step'); } b.hidden = !act; },
+  look() { const b = el('back'); b.classList.remove('look'); if (!b.hidden) { b.getBoundingClientRect(); b.classList.add('look'); } },            // it hops three times while the narrator speaks about it
+  // the question before something is left: go on, or away. The way out shows the house or the arrow
+  ask(back) { el('leave').hidden = back; el('return').hidden = !back; el('ask').setAttribute('aria-label', back ? 'Go back and choose again?' : 'Stop cooking?'); el('ask').hidden = false; },
   // subtitles: the narrator's words stand at the foot of the picture while they are spoken, and a moment longer. When the narrator is switched off, an instruction stays until it has been followed.
   caption(id) {
     const c = el('caption'), words = c.firstElementChild, t = id && UI.words && window.LINES && LINES[id] ? LINES[id].replace(/'/g, '\u2019') : ''; clearTimeout(UI.off); if (t) { if (words.textContent !== t) words.textContent = t; c.className = 'on'; return; }
@@ -28,16 +35,28 @@ let everything = null;
 // ---- from scene to scene
 let busy = false;
 async function go(name) {
-  if (busy || !SCENES[name]) return; busy = true; const def = SCENES[name]; Sound.quiet(); for (const id of ['play', 'again', 'ask']) el(id).hidden = true; el('title').hidden = true; if (scene) { scene.w = null; await wipe(1); }
+  if (busy || !SCENES[name]) return; busy = true; const def = SCENES[name], again = !!Game.back; Game.back = false; UI.back(); Sound.quiet(); for (const id of ['play', 'again', 'ask']) el(id).hidden = true; el('title').hidden = true; if (scene) { scene.w = null; await wipe(1); }
   if (name !== 'title' && everything) { let slow = setTimeout(() => el('load').classList.remove('gone'), 350); await everything; clearTimeout(slow); el('load').classList.add('gone'); }
-  await need([def.bg, def.counter]); const S = scene = new Scene({ bg: def.bg, counter: def.counter, name }); Pace.last = performance.now(); Game.scene = name; Game.step = ''; layout(); UI.scene(name); Sound.music(def.music); if (def.voice) Sound.ready(def.voice); el('load').classList.add('gone'); wipe(0);
+  await need([def.bg, def.counter]); const S = scene = new Scene({ bg: def.bg, counter: def.counter, name, again }); Pace.last = performance.now(); Game.scene = name; Game.step = ''; layout(); UI.scene(name); Sound.music(def.music); if (def.voice) Sound.ready(def.voice); el('load').classList.add('gone'); wipe(0);
   busy = false; try { const next = await def.run(S); if (next && scene === S) go(next); } catch (e) { console.error('scene ' + name, e); if (scene === S && name !== 'title') go('title'); }
 }
+
+// Leaving a scene before its end: what it was about to say or do stays undone.
+function quit(name) { if (busy || !scene) return; scene.over = true; Sound.hush(); go(name); }
+// One choice back. The scene that opens knows it (S.again), so that the narrator can say "Let's choose again".
+const Back = {
+  to(name) { if (busy) return; Game.back = true; Sound.sfx('whoosh', { rate: .85 }); quit(name); },
+  friends() { Game.chosen = false; Back.to('meet'); },          // all eight friends at the fence
+  dreams() { Game.chosen = true; Back.to('meet'); },            // the same friend with the same three dreams
+  menu() { Back.to('menu'); },                                  // the picture menu, on the same page
+  dish() { if (Game.via === 'menu') Back.menu(); else Back.dreams(); },            // wherever the dish was chosen
+};
 
 // ---- buttons
 addEventListener('resize', () => setTimeout(UI.put, 60)); const start = () => { Sound.unlock(); Sound.preload(EFFECTS); const f = UI.onPlay; UI.onPlay = null; if (f) f(); };
 el('play').addEventListener('click', start); el('again').addEventListener('click', start);
-el('home').addEventListener('click', () => { el('ask').hidden = false; }); el('stay').addEventListener('click', () => { el('ask').hidden = true; }); el('leave').addEventListener('click', () => { Sound.hush(); go('title'); });
+el('home').addEventListener('click', () => { if (!busy) UI.ask(false); }); el('stay').addEventListener('click', () => { el('ask').hidden = true; }); el('leave').addEventListener('click', () => quit('title'));
+const oneBack = () => { const f = UI.onBack; el('ask').hidden = true; if (f && !busy) f(); }; el('back').addEventListener('click', () => { if (UI.onBack && !busy) { if (UI.lost && UI.lost()) UI.ask(true); else oneBack(); } }); el('return').addEventListener('click', oneBack);
 el('ask').addEventListener('click', e => { if (e.target === el('ask')) el('ask').hidden = true; });
 el('repeat').addEventListener('click', () => { if (!scene) return; scene.idle = 0; scene.asks = 1; if (scene.line) Sound.say(scene.line); });
 // the grown-ups' corner opens only after a press that is held, which small children rarely do

@@ -20,6 +20,15 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid 
 .round:active { transform: translateY(3px); }
 #repeat::after { content: ""; position: absolute; inset: -14px; }      /* a finger that lands just beside it counts too: 2 cm across on an iPad */
 .left { left: max(30px, calc(var(--l) + 10px)); } .right { right: max(30px, calc(var(--r) + 10px)); }
+/* the arrow back to the choice before this one, beside the house, with a small picture of where it leads */
+#back { left: calc(max(30px, calc(var(--l) + 10px)) + 94px); animation: peep .5s ease-out; }
+#back::after { content: ""; position: absolute; inset: -14px -14px -14px -9px; border-radius: 50%; }
+#back .to { position: absolute; right: -9px; bottom: -10px; width: 41px; height: 41px; } #back .to g, #back:not([data-to]) .to { display: none; }
+#back[data-to="friend"] .friend, #back[data-to="dream"] .dream, #back[data-to="menu"] .menu, #back[data-to="box"] .box { display: inline; }
+#back.look { animation: hop .5s ease-in-out 3; }
+@keyframes peep { 0% { transform: scale(.3); opacity: 0; } 65% { transform: scale(1.14); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-9px) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { #back, #back.look { animation: none; } }
 .small { width: 48px; height: 48px; padding: 7px; right: calc(max(30px, calc(var(--r) + 10px)) + 14px); top: calc(max(18px, calc(var(--t) + 6px)) + 92px); opacity: .82; touch-action: none; }
 #holdtip { position: absolute; margin: 0; right: calc(max(30px, calc(var(--r) + 10px)) + 74px); top: calc(max(18px, calc(var(--t) + 6px)) + 98px); padding: 6px 14px; border-radius: 18px; background: rgba(255, 250, 238, .95); font-size: 15px; }
 
@@ -51,7 +60,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid 
 .pot { position: relative; width: 120px; height: 66px; margin-top: 60px; border-radius: 12px 12px 46px 46px; background: linear-gradient(100deg, #b06a3c, #7a4122); } .pot::before { content: ""; position: absolute; left: -10px; right: -10px; top: -9px; height: 18px; border-radius: 9px; background: #8f5230; }
 .pot i { position: absolute; bottom: 82px; width: 15px; height: 15px; border-radius: 50%; background: #fff6dc; animation: up 1.4s infinite ease-in; } .pot i:nth-child(1) { left: 24px; } .pot i:nth-child(2) { left: 53px; animation-delay: .45s; } .pot i:nth-child(3) { left: 82px; animation-delay: .9s; }
 @keyframes up { 0% { transform: translateY(14px) scale(.5); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-46px) scale(1.15); opacity: 0; } }
-@media (max-height: 520px) { .big { width: 104px; height: 104px; padding: 14px; } #play, #again { margin-left: -52px; } #again { margin-top: -52px; } .round { width: 60px; height: 60px; padding: 9px; } .small { top: calc(max(18px, calc(var(--t) + 6px)) + 72px); } }
+@media (max-height: 520px) { .big { width: 104px; height: 104px; padding: 14px; } #play, #again { margin-left: -52px; } #again { margin-top: -52px; } .round { width: 60px; height: 60px; padding: 9px; } #back { left: calc(max(30px, calc(var(--l) + 10px)) + 76px); } #back .to { width: 34px; height: 34px; } .small { top: calc(max(18px, calc(var(--t) + 6px)) + 72px); } }
 
 /* every dish with its allergens and its recipe */
 .list { margin: 6px 0 4px; border-top: 1px solid rgba(122, 74, 42, .22); }

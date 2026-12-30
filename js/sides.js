@@ -27,12 +27,17 @@ function sidePlaces(half) {
 }
 
 // S: the scene. box: the open lunchbox on the worktop; its over() should call drawSides(g, box.sides, slots).
-// o.country: the dish's own country, whose sides come first. o.slots: places for the sides. o.big: a place for a fourth side when the main place is empty (soup).
+// o.country: the dish's own country, whose sides come first. o.slots: places for the sides. o.big: a place for a fourth side when the main place is empty (soup). o.back: where the arrow beside the house leads from the first tray.
 async function chooseSides(S, box, o = {}) {
   const slots = (o.slots || SIDE_SLOTS).slice(0, 3), rounds = ['veg', 'savoury', 'fruit'].slice(0, slots.length).map((t, i) => ({ t, line: TRAYS[t], slot: i })); if (o.big) { slots.push(o.big); rounds.splice(1, 1, { t: 'savoury', line: TRAYS.savoury, slot: slots.length - 1 }); rounds.push({ t: 'fruit', line: 'side_fruit2', slot: 1 }); }
   const friends = [o.rumi, o.pal].filter(Boolean), chosen = box.sides = []; box.sideSlots = slots; Game.sides = []; Game.sideBig = !!o.big; await loadSides(); Sound.ready([...SIDE_LINES, 'pack_cucumber', 'pack_strawberries']);
   const land = (o.country || '').replace(/ \(.*/, ''), half = 310 * box.s, put = i => ({ x: box.x + slots[i].x * box.s, y: box.y + slots[i].y * box.s });
-  for (const r of rounds) {
+  // the arrow leads one tray back: the side that was chosen last hops out of the box, and the child chooses again
+  let undo = false; const turnBack = () => { const w = S.w; if (w && w.kind === 'drag') { w.held = null; S.answer(null); } else undo = true; }, takeOut = async r => {
+    const s = sideOf(chosen[r.slot]), c = put(r.slot), p = S.prop(s.pic, c.x, c.y, { z: 30, s: sideFit(s.id, slots[r.slot]) * box.s }); chosen[r.slot] = null; Sound.sfx('pop', { rate: 1.2 }); box.squish(1.5); await S.arc(p, c.x + 90, View.B + 160, .5, 130, { r: .5 }); S.drop(p); };
+  for (let i = 0; i < rounds.length || undo;) {
+    if (undo) { undo = false; const r = rounds[--i]; UI.back(i ? '' : 'box', i ? turnBack : o.back); await takeOut(r); continue; }
+    const r = rounds[i++]; UI.back(i > 1 ? '' : 'box', i > 1 ? turnBack : o.back);
     const all = SIDES.filter(s => s.tray === r.t && !chosen.includes(s.id)).sort((a, b) => b.suits.includes(land) - a.suits.includes(land));
     let page = 0, shown = [], arrow = null; const per = () => sidePlaces(half).length;
     const lay = move => { const at = sidePlaces(half); shown.forEach((p, i) => { const [x, y, w] = at[i % at.length], s = w / 214; p.home = { x, y, s, r: 0 }; p.plate.s = w / 100; if (move) { Object.assign(p, p.home); p.plate.x = x; p.plate.y = y + 6; } }); if (arrow) { arrow.x = 400; arrow.y = 424; } };
@@ -43,13 +48,13 @@ async function chooseSides(S, box, o = {}) {
     const clear = keep => { for (const p of shown) { S.to(p.plate, { y: p.plate.y + 640 }, .4, Ease.in).then(() => S.drop(p.plate)); if (p !== keep) S.to(p, { y: p.y + 640 }, .4, Ease.in).then(() => S.drop(p)); } };
     const old = S.place; S.place = () => { if (old) old(); lay(true); };
     show(); await S.wait(.75); S.ask(r.line); let p = null;
-    for (;;) { p = await S.dragTo(arrow ? [...shown, arrow] : shown, { to: { ...put(r.slot), rx: Math.max(92, slots[r.slot].w * box.s * .62), ry: Math.max(70, slots[r.slot].h * box.s * .72) }, hint: shown[0], let: (q, inn) => q === arrow || inn ? 'done' : '' }); if (p !== arrow) break; Sound.sfx('whoosh'); arrow.squish(3); clear(); page = (page + 1) % Math.ceil(all.length / per()); await S.wait(.3); show(); await S.wait(.5); }
-    S.place = old; const id = p.side.id; p.glowTo = 0; clear(p); if (arrow) S.drop(arrow); S.line = null;
-    if (id === 'carrot_flowers' || id === 'apple_rabbits') { S.to(p, { a: 0 }, .25); await (id === 'carrot_flowers' ? carrotJob : appleJob)(S, box, friends); Object.assign(p, { x: 400, y: 600, a: 1 }); }
+    for (;;) { if (undo) { undo = false; p = null; } else p = await S.dragTo(arrow ? [...shown, arrow] : shown, { to: { ...put(r.slot), rx: Math.max(92, slots[r.slot].w * box.s * .62), ry: Math.max(70, slots[r.slot].h * box.s * .72) }, hint: shown[0], let: (q, inn) => q === arrow || inn ? 'done' : '' }); if (!p || p !== arrow) break; Sound.sfx('whoosh'); arrow.squish(3); clear(); page = (page + 1) % Math.ceil(all.length / per()); await S.wait(.3); show(); await S.wait(.5); }
+    S.place = old; if (arrow) S.drop(arrow); S.line = null; if (!p) { clear(); i--; undo = true; continue; } const id = p.side.id; p.glowTo = 0; clear(p); UI.back('', turnBack);
+    if (id === 'carrot_flowers' || id === 'apple_rabbits') { UI.back(); S.to(p, { a: 0 }, .25); await (id === 'carrot_flowers' ? carrotJob : appleJob)(S, box, friends); Object.assign(p, { x: 400, y: 600, a: 1 }); UI.back('', turnBack); }
     S.layer(p, 30); S.say(p.side.line); const c = put(r.slot); await S.arc(p, c.x, c.y, .35, id === 'carrot_flowers' || id === 'apple_rabbits' ? 90 : 26, { s: sideFit(id, slots[r.slot]) * box.s, r: 0 });
     S.drop(p); chosen[r.slot] = id; Sound.sfx(p.side.sound, { vol: .8 }); box.squish(2); S.stars(c.x, c.y, 9); friends.forEach((a, i) => S.wait(i * .15).then(() => S.react(a, i ? 'happy' : 'giggle', { vol: .55 }))); while (Sound.speaking === p.side.line) await S.wait(.1); await S.wait(.35);
   }
-  Game.sides = chosen.slice(); Sound.sfx('sparkle'); S.stars(box.x, box.y, 16); await S.say('sides_done'); return chosen;
+  UI.back(); Game.sides = chosen.slice(); Sound.sfx('sparkle'); S.stars(box.x, box.y, 16); await S.say('sides_done'); return chosen;
 }
 
 // ---- two small jobs on the chopping board

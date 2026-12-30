@@ -3,14 +3,16 @@
 
 // ---- loading one dish at a time, so that the iPad only holds the pictures it needs
 const Dishes = {
-  now: null, wait: {},
+  now: null, wait: {}, want: null, last: Promise.resolve(),
   get card() { return this.now && this.now.card; },
+  // Only one dish loads at a time. When the child goes back and chooses another one meanwhile, that one waits for the first to end, and a dish that nobody wants any more is left out.
   load(id) {
-    if (this.now && this.now.id === id) return Promise.resolve(this.now); if (this.wait[id]) return this.wait[id];
+    this.want = id; if (this.now && this.now.id === id) return Promise.resolve(this.now); if (this.wait[id]) return this.wait[id]; const before = this.last;
     const get = async tries => { try { const r = await fetch('dishes/' + id + '.json'); if (!r.ok) throw new Error(id + ' ' + r.status); return await r.json(); } catch (e) { if (tries) return get(tries - 1); throw e; } };
-    return this.wait[id] = (async () => {
+    return this.last = this.wait[id] = (async () => {
       try {
-        const d = await get(2), old = this.now; this.now = null; if (old) for (const n of old.own) if (!(n in d.art)) delete ART[n]; for (const n in loading) if (/^(bg|counter)_|_table$/.test(n) && SHARED_META[n] && !d.needs.includes(n)) { delete loading[n]; delete ART[n]; }      // big pictures of other places are let go
+        const file = get(2); file.catch(() => {}); await before.catch(() => {}); if (this.want !== id) return null; if (this.now && this.now.id === id) return this.now;
+        const d = await file, old = this.now; if (this.want !== id) return null; this.now = null; if (old) for (const n of old.own) if (!(n in d.art)) delete ART[n]; for (const n in loading) if (/^(bg|counter)_|_table$/.test(n) && SHARED_META[n] && !d.needs.includes(n)) { delete loading[n]; delete ART[n]; }      // big pictures of other places are let go
        
         Object.assign(LINES, d.lines); Object.assign(VOICE_TIME, d.seconds); for (const [n, a] of Object.entries(d.at)) SOUND_AT['voice/' + n + '.mp3'] = ['dishes/' + id + '.mp3', ...a];
         await Promise.all([need(d.needs), ...Object.entries(d.art).map(([n, m]) => loadPicture(n, m))]); return this.now = { id, card: d.card, own: Object.keys(d.art) };
@@ -328,16 +330,16 @@ async function stickerTime(S, cast, kind) {
 // ================================================================ the picture menu: every dish on a few pages
 const PAGES = [['onigiri', 'ramen', 'tamagoyaki', 'teriyaki_chicken', 'bibimbap', 'spring_rolls'], ['mapo_tofu', 'cabbage', 'hot_pot', 'soup_dumplings', 'pad_thai', 'butter_chicken'], ['beef_noodle_soup', 'scallion_pancake', 'pineapple_cake', 'chicken_rice', 'kaya_toast', 'roti_prata'], ['spaghetti', 'lasagne', 'ravioli', 'trofie_pesto', 'pizza', 'pan_con_tomate'], ['afternoon_tea', 'scones', 'smorrebrod', 'pain_au_chocolat', 'pierogi', 'koulouri'], ['macaroni_cheese', 'hamburger', 'elote', 'poutine', 'coco_bread']];
 const arrowPaint = way => (g, p) => sprite(g, p, way, View.S * View.dpr * p.s, [-56, -56, 56, 62], q => arrowFace(q, way)), arrowFace = (g, way) => { g.save(); g.scale(way, 1); g.fillStyle = 'rgba(90,40,10,.3)'; g.beginPath(); g.arc(0, 7, 52, 0, TAU); g.fill(); const q = g.createLinearGradient(0, -52, 0, 52); q.addColorStop(0, '#ffab5c'); q.addColorStop(1, '#ec6a2c'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 52, 0, TAU); g.fill(); g.strokeStyle = '#fff6e4'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 47, 0, TAU); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 13; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(-10, -22); g.lineTo(15, 0); g.lineTo(-10, 22); g.stroke(); g.restore(); };
-SCENES.menu = { bg: 'bg_pantry', music: 'twinkle', voice: ['menu', 'menu_more'], async run(S) {
+SCENES.menu = { bg: 'bg_pantry', music: 'twinkle', voice: ['menu', 'menu_more', 'back_dish'], async run(S) {
   let page = Game.page || 0, shown = []; const book = g => { g.save(); g.shadowColor = 'rgba(50,25,8,.5)'; g.shadowBlur = 26; g.shadowOffsetY = 12; g.fillStyle = '#a8673a'; g.beginPath(); g.roundRect(-392, -326, 784, 652, 44); g.fill(); g.restore(); g.fillStyle = '#fff6e0'; g.beginPath(); g.roundRect(-374, -308, 748, 616, 32); g.fill(); g.strokeStyle = 'rgba(214,150,80,.5)'; g.lineWidth = 3; g.setLineDash([12, 10]); g.beginPath(); g.roundRect(-360, -294, 720, 588, 24); g.stroke(); g.setLineDash([]); PAGES.forEach((_, i) => { g.fillStyle = i === page ? '#ec6a2c' : '#e7cf9f'; g.beginPath(); g.arc((i - (PAGES.length - 1) / 2) * 34, 272, i === page ? 10 : 7, 0, TAU); g.fill(); }); }; S.add(new Prop(null, 400, 400, { z: 1, w: 780, h: 640, paint(g, p) { keep(g, p, page, [-440, -370, 440, 390], book); } }));
   const left = S.add(new Prop(null, 64, 400, { z: 12, w: 104, h: 104, paint: arrowPaint(-1), arrow: -1 })), right = S.add(new Prop(null, 736, 400, { z: 12, w: 104, h: 104, paint: arrowPaint(1), arrow: 1 })); S.place = () => { left.x = View.wide ? -62 : 46; right.x = View.wide ? 862 : 754; left.y = right.y = View.wide ? 400 : 770; if (!View.wide) { left.x = 250; right.x = 550; } }; S.place();
   const show = dir => { const ids = PAGES[page], two = ids.length < 5; shown = ids.map((id, i) => { const pic = 'sticker_' + id, a = ART[pic] || ART.sticker_onigiri, s = Math.min(208 / a.w, 172 / a.h), col = two ? i % 2 : i % 3, row = two ? i / 2 | 0 : i / 3 | 0, last = !two && ids.length === 5 && row === 1, x = two ? 250 + col * 300 : last ? 280 + col * 240 : 160 + col * 240, y = 262 + row * 256; const p = S.prop(pic, x + dir * 900, y, { z: 6, s, id, bob: 2.5, over(g, q) { const u = 1 / s; g.save(); g.scale(u, u); if (Game.cooked[id]) star(g, 88, -66, .44); const m = dishInfo(id); if (m && m.spicy === true) ART.fx_flame.draw(g, -88, -58, .34); g.fillStyle = '#6b3f22'; g.font = '700 21px ui-rounded, "SF Pro Rounded", system-ui, sans-serif'; g.textAlign = 'center'; const t = m ? m.name.replace(/ \(.*/, '').replace('Stir-fried hand-torn', 'Stir-fried').replace('Taiwanese beef', 'Beef') : 'Onigiri'; g.fillText(t, 0, 112, 226); g.restore(); } }); S.to(p, { x }, .55, Ease.back); return p; }); };
-  show(0); S.ask('menu');
+  show(0); UI.back('dream', Back.dreams); S.ask(S.again ? 'back_dish' : 'menu'); S.line = 'menu';
   for (;;) {
     const fresh = shown.find(p => !Game.cooked[p.id]) || shown[0], got = await S.tapOn([...shown, left, right], { hint: fresh });
     if (got.arrow) { const d = got.arrow; Sound.sfx('whoosh'); got.squish(3); for (const p of shown) S.to(p, { x: p.x - d * 900 }, .4, Ease.in).then(() => S.drop(p)); page = (page + d + PAGES.length) % PAGES.length; Game.page = page; show(d); S.line = 'menu'; await S.wait(.45); continue; }
-    Sound.sfx('choose'); S.stars(got.x, got.y, 16); S.layer(got, 20); S.to(got, { x: 400, y: 400, s: got.s * 1.7 }, .5, Ease.back); for (const p of shown) if (p !== got) S.to(p, { a: 0 }, .3); Game.dish = got.id; if (got.id !== 'onigiri') await withDish(got.id); else Game.filling = FILLING[Game.friend]; await S.say(got.id === 'onigiri' ? 'onigiri' : line('intro')); return got.id === 'onigiri' ? 'gather' : 'find';
+    UI.back('menu', Back.menu); Game.via = 'menu'; Sound.sfx('choose'); S.stars(got.x, got.y, 16); S.layer(got, 20); S.to(got, { x: 400, y: 400, s: got.s * 1.7 }, .5, Ease.back); for (const p of shown) if (p !== got) S.to(p, { a: 0 }, .3); Game.dish = got.id; if (got.id !== 'onigiri') await withDish(got.id); else Game.filling = FILLING[Game.friend]; await S.say(got.id === 'onigiri' ? 'onigiri' : line('intro')); return got.id === 'onigiri' ? 'gather' : 'find';
   }
 } };
 // load a dish, with the little pot on the screen if the network is slow
-async function withDish(id) { const slow = setTimeout(() => el('load').classList.remove('gone'), 1500); try { await Dishes.load(id); } finally { clearTimeout(slow); el('load').classList.add('gone'); } }
+async function withDish(id) { const S = scene, slow = setTimeout(() => { if (scene === S && !S.over) el('load').classList.remove('gone'); }, 1500); try { await Dishes.load(id); } finally { clearTimeout(slow); el('load').classList.add('gone'); } }

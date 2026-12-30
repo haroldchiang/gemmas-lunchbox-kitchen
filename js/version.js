@@ -1,6 +1,7 @@
 // The version of the game. Raise it by 0.1 with every update of the page. The title screen, the grown-ups' corner and the download read it from here.
-window.GAME_VERSION = '2.4';
+window.GAME_VERSION = '2.5';
 window.GAME_NEWS = [
+  { v: '2.5', text: 'The child can go back and choose again. An arrow beside the house leads to the last choice, and a small picture on it shows what waits there: the friends, the dreams, the picture menu or the lunchboxes. Side dishes can be taken out of the lunchbox again too. When there is food in the basket already, the game asks first.' },
   { v: '2.4', text: 'Danish open sandwiches are on the menu: three on dark rye bread, and a fourth that the child tops. The friends have two new places to eat, an English cottage garden for afternoon tea and scones and a Danish harbour for the open sandwiches. Each place has its own music: Greensleeves, and The Fog is Lifting by Carl Nielsen. In every dish with toppings, one that is dropped on another now slides to a free place beside it.' },
   { v: '2.3', text: 'English afternoon tea is on the menu: finger sandwiches, scones and iced fairy cakes on a stand with three plates, and a pot of tea. There are six kinds of tea to choose from, and at the table the child pours it for the friends.' },
   { v: '2.2', text: 'Whoever comes back from another app finds the game awake. Before, it could fall asleep at once after a longer break.' },

@@ -27,8 +27,9 @@ class Strip {
   next(i) { this.at = i; this.pop = 1; }
   tick(i) { this.got.add(i); if (this.at === i) this.at = -1; }
   draw(g) {
-    const n = this.pics.length, room = View.vw - 2 * (108 / View.S) - 16, d = Math.min(62, room / n), x0 = 400 - d * n / 2, y = View.T + Math.min(50, d * .5 + 16); this.pop = Math.max(0, this.pop - beat * 1.8);
-    keep(g, this, [this.at, this.pop, this.got.size, this.pics.every(p => ART[p])].join(), [x0 - 16, y - d * .7 - 8, x0 + d * n + 16, y + d * .7 + 12], q => this.paint(q, n, d, x0, y));
+    // it stands between the buttons; when the arrow beside the house needs its place, it moves to the right, and on a very narrow screen it goes below them
+    const n = this.pics.length, u = View.S, small = View.h <= 520, house = 108, arrow = UI.onBack ? small ? 178 : 218 : house, low = arrow > house && (View.w - arrow - house) / n < 30, from = View.L + (low ? 14 : arrow) / u + 8, to = View.R - (low ? house - 4 : house) / u - 8, d = Math.min(62, (to - from) / n), x0 = clamp(400 - d * n / 2, from, Math.max(from, to - d * n)), y = View.T + (low ? (small ? 90 : 108) / u + d * .5 : Math.min(50, d * .5 + 16)); this.pop = Math.max(0, this.pop - beat * 1.8);
+    keep(g, this, [this.at, this.pop, this.got.size, this.pics.every(p => ART[p]), x0, y].join(), [x0 - 16, y - d * .7 - 8, x0 + d * n + 16, y + d * .7 + 12], q => this.paint(q, n, d, x0, y));
   }
   paint(g, n, d, x0, y) {
     g.save(); g.fillStyle = 'rgba(255,250,238,.88)'; g.strokeStyle = 'rgba(150,100,50,.4)'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x0 - 9, y - d * .5 - 5, d * n + 18, d + 10, d * .55); g.fill(); g.stroke();
@@ -93,11 +94,11 @@ SCENES.title = { bg: 'bg_garden', music: 'morning', async run(S) {
 // All eight friends wait at the garden fence, four behind it and four in front. The one that the child taps comes forward and dreams of three dishes.
 const AT_FENCE = [['pickle', 'radish', 'boba', 'toast'], ['plum', 'pip', 'bramble', 'sesame']];
 async function chooseFriend(S) {
-  const rows = AT_FENCE.map((ids, r) => ids.map(id => S.actor(id, 0, 0, .54, { z: r ? 3 : 1, counter: !r, noShadow: !r }))), all = rows.flat(), line = Game.met ? 'all_here' : 'welcome'; Game.met = true;
+  const rows = AT_FENCE.map((ids, r) => ids.map(id => S.actor(id, 0, 0, .54, { z: r ? 3 : 1, counter: !r, noShadow: !r }))), all = rows.flat(), line = S.again ? 'back_friend' : Game.met ? 'all_here' : 'welcome'; Game.met = true;
   S.place = () => { const w = View.wide, d = w ? Math.min(264, (View.vw - 240) / 3.5) : 176; rows.forEach((l, r) => l.forEach((a, i) => a.pose({ x: 400 + (i - 1.5) * d + (r ? d : -d) / 4, y: r ? w ? 750 : Math.min(View.b, 800) : w ? 590 : 580, s: w ? r ? .53 : .55 : .5 }))); }; S.place();
   let open = true, n = 0; S.wait(.2).then(() => S.say(line)).then(() => { if (open) S.ask('choose'); }); all.forEach((a, i) => S.wait(.35 + (i * 3 % 8) * .32).then(() => { if (open) S.react(a, 'hello', { vol: .45, quiet: i % 2 > 0 }); }));
   const beat = S.every(1.3, () => { const a = all[n++ * 3 % 8]; if (S.t > 4 && !a.gest) a.hop(26); }), a = await S.tapOn(all, { hint: { mid: () => all[(S.t / 1.5 | 0) * 3 % 8].mid() } }); open = false; beat.stop();
-  Game.friend = a.id; Game.filling = FILLING[a.id]; S.line = null; Sound.sfx('choose'); S.stars(a.x, a.y - 420 * a.k, 14); S.hearts(a.x, a.y - 600 * a.k, 5); S.react(a, 'happy'); const others = all.filter(b => b !== a); for (const b of others) b.act('clap', { sec: 1.4 }); const said = S.say('hungry_' + a.id); await S.wait(.85);
+  Game.friend = a.id; Game.filling = FILLING[a.id]; S.line = null; UI.back('friend', Back.friends); Sound.sfx('choose'); S.stars(a.x, a.y - 420 * a.k, 14); S.hearts(a.x, a.y - 600 * a.k, 5); S.react(a, 'happy'); const others = all.filter(b => b !== a); for (const b of others) b.act('clap', { sec: 1.4 }); const said = S.say('hungry_' + a.id); await S.wait(.85);
   // the others make room: they duck behind the fence, or hop away over the lawn
   S.place = null; const gone = Promise.all(others.map(b => { b.idles = false; if (b.counter) { b.noPaws = true; return S.to(b, { y: b.y + 340 }, .5, Ease.in); } const hop = S.every(.3, () => b.hop(34)); return S.to(b, { x: b.x + (b.x < 400 ? -1 : 1) * 900 }, .95, Ease.in).then(() => hop.stop()); })).then(() => { S.drop(others); Friends.join(a.id); });
   const p = dreamer(); if (a.counter) { a.noPaws = true; a.act('cheer', { plain: true }); await S.to(a, { y: 440 }, .22, Ease.out); a.counter = false; S.layer(a, 4); Sound.sfx('hop', { vol: .6 }); await S.arc(a, p.x, p.y, .6, 130, { s: p.s }); a.noPaws = a.noShadow = false; a.squashV = -3; } else { S.layer(a, 4); Sound.sfx('hop', { vol: .6 }); a.hop(90); await S.to(a, p, .55); }
@@ -106,15 +107,18 @@ async function chooseFriend(S) {
 const dreamer = () => View.wide ? { x: 400, y: 744, s: .62 } : { x: 400, y: Math.min(View.b, 806), s: .72 };                    // where the friend who was chosen stands
 SCENES.meet = { bg: 'bg_garden', music: 'morning', async run(S) {
   const back = Game.chosen; Game.chosen = false; Game.after = null; Game.made = false; if (Game.box) Boxes.load(Game.box); else Boxes.pic('thumb_' + Boxes.presets[0].shape); await stickerBook; S.prop('garden_fence', 400, 450, { z: .5, shade: 0 });
-  const { a, said } = back ? { a: S.actor(Game.friend, 400, 744, .62, { z: 4 }) } : await chooseFriend(S);
+  const { a, said } = back ? { a: S.actor(Game.friend, 400, 744, .62, { z: 4 }) } : await chooseFriend(S); UI.back('friend', Back.friends);
   // three dreams, and beside them the picture menu with every dish and the table for decorating a lunchbox
-  const dreams = Friends.dreams(a.id).map((dish, i) => S.add(new Prop(null, 0, 0, { z: 8, s: 0, w: 210, h: 164, bob: 5, dish, paint(g) { dreamBubble(g, dish, Game.filling, i); } })));
+  // whoever comes back from the menu, the pantry or the decorating table finds the same three dreams again
+  const dreamt = back && Game.dreamt && Game.dreamt.id === a.id ? Game.dreamt : Game.dreamt = { id: a.id, list: Friends.dreams(a.id) }, dreams = dreamt.list.map((dish, i) => S.add(new Prop(null, 0, 0, { z: 8, s: 0, w: 210, h: 164, bob: 5, dish, paint(g) { dreamBubble(g, dish, Game.filling, i); } })));
   const book = S.add(new Prop(null, 0, 0, { z: 9, s: 0, w: 170, h: 124, paint: bookPaint })), bento = S.add(new Prop(null, 0, 0, { z: 9, s: 0, w: 190, h: 136, paint: bentoPaint }));
-  S.place = () => { const w = View.wide; a.pose(dreamer()); dreams.forEach((q, i) => { q.x = 400 + (i - 1) * (w ? 318 : 264); q.y = w ? i === 1 ? 116 : 178 : Math.max(View.T + 190, 20) + (i === 1 ? -40 : 30); }); book.x = w ? View.r - 92 : 690; bento.x = w ? View.l + 96 : 112; book.y = bento.y = w ? 676 : Math.min(View.b - 64, 806); }; S.place();
+  S.place = () => { const w = View.wide; a.pose(dreamer()); dreams.forEach((q, i) => { q.x = 400 + (i - 1) * (w ? 308 : 264); q.y = w ? i === 1 ? 116 : 200 : Math.max(View.T + 190, 20) + (i === 1 ? -40 : 30); }); book.x = w ? View.r - 92 : 690; bento.x = w ? View.l + 96 : 112; book.y = bento.y = w ? 676 : Math.min(View.b - 64, 806); }; S.place();
   a.setRest({ mood: 'calm', lookY: -1 }); dreams.forEach((q, i) => S.wait(i * .22).then(() => { Sound.sfx('pop', { rate: 1 + i * .12 }); S.to(q, { s: View.wide ? 1.3 : 1.14 }, .5, Ease.back); })); for (const q of [book, bento]) S.wait(.7).then(() => S.to(q, { s: 1 }, .45, Ease.back));
-  let open = true, n = 0; Promise.resolve(said).then(() => { if (open) S.ask('dreams'); }); const beat = S.every(1.7, () => dreams[n++ % 3].wobble(.6)), got = await S.tapOn([...dreams, book, bento], { hint: { mid: () => dreams[(S.t / 1.6 | 0) % 3].mid() } }); open = false; beat.stop(); Sound.sfx('choose'); S.stars(got.x, got.y, 14); S.line = null;
-  if (got === book || got === bento) { got.squish(3); a.act('clap'); Game.chosen = got === bento; await S.wait(.5); return got === book ? 'menu' : 'boxes'; }
-  Game.dish = got.dish; const rice = got.dish === 'onigiri', loading = rice ? null : withDish(got.dish); if (loading) loading.catch(() => {}); S.react(a, 'happy'); S.hearts(a.x, a.y - 600 * a.k, 5); for (const q of dreams) if (q !== got) S.to(q, { s: 0 }, .35, Ease.in); S.to(got, { s: got.s * 1.18 }, .5, Ease.back);
+  let open = true, n = 0; Promise.resolve(said).then(() => { if (open) { S.ask(S.again ? 'back_dish' : 'dreams'); S.line = 'dreams'; } });
+  // once, when the child looks and waits, the narrator tells what the arrow is for
+  const tip = S.every(.5, () => { if (Game.tipped || !open) return tip.stop(); if (S.line && S.idle > 6 && !Sound.speaking) { Game.tipped = true; S.idle = 0; UI.look(); S.say('back_tip'); } }); const beat = S.every(1.7, () => dreams[n++ % 3].wobble(.6)), got = await S.tapOn([...dreams, book, bento], { hint: { mid: () => dreams[(S.t / 1.6 | 0) % 3].mid() } }); open = false; beat.stop(); Sound.sfx('choose'); S.stars(got.x, got.y, 14); S.line = null;
+  UI.back('dream', Back.dreams); if (got === book || got === bento) { got.squish(3); a.act('clap'); Game.chosen = got === bento; await S.wait(.5); return got === book ? 'menu' : 'boxes'; }
+  Game.via = 'meet'; Game.dish = got.dish; const rice = got.dish === 'onigiri', loading = rice ? null : withDish(got.dish); if (loading) loading.catch(() => {}); S.react(a, 'happy'); S.hearts(a.x, a.y - 600 * a.k, 5); for (const q of dreams) if (q !== got) S.to(q, { s: 0 }, .35, Ease.in); S.to(got, { s: got.s * 1.18 }, .5, Ease.back);
   if (rice) await S.say(a.id); else { await S.wait(.4); await loading; } S.react(a, 'purr'); await S.say(rice ? 'onigiri' : got.dish + ':intro'); return rice ? 'gather' : 'find';
 } };
 // a dream: small bubbles lead from it to the friend below, who stands in the middle (i is 0 for the left one, 1 and 2)

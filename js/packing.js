@@ -36,17 +36,19 @@ function brushPaint(g) {
 }
 
 // ---- choosing: the child's own box comes first, then two or three from the shelf, and the brush. Gives the open box, or nothing when the child wants to decorate one.
+// From then on the arrow leads back to the shelf, until the sides are chosen.
+const otherBox = S => () => { if (S.firstBox !== undefined) Game.shelf = S.firstBox; Game.made = false; Game.after = null; Back.to(S.name); };
 async function openBox(S, rumi, pal, after, more) {
   let look, from;
-  if (Game.made && Game.box) { Game.made = false; look = Boxes.clean(Game.box); await Boxes.load(look); from = lidProp(S, 400, 1240, { z: 10, s: .5, look, over: null }); Sound.sfx('whoosh'); S.say('box_own'); await S.to(from, { y: 610 }, .6, Ease.back); S.stars(400, 600, 16); S.react(pal, 'wow'); await S.wait(1.1); }
+  if (Game.made && Game.box) { Game.made = false; look = Boxes.clean(Game.box); await Boxes.load(look); from = lidProp(S, 400, 1240, { z: 10, s: .5, look, over: null }); Sound.sfx('whoosh'); UI.back('box', otherBox(S)); S.say('box_own'); await S.to(from, { y: 610 }, .6, Ease.back); S.stars(400, 600, 16); S.react(pal, 'wow'); await S.wait(1.1); }
   else {
     const own = Game.box ? Boxes.clean(Game.box) : null, n = own ? 2 : 3, all = Boxes.presets, list = [...(own ? [{ look: own, own }] : [])]; Game.shelf ??= Math.random() * all.length | 0; for (let i = 0; i < n; i++) list.push({ look: { ...all[(Game.shelf + i) % all.length], cloth: Boxes.cloths[(Game.shelf + i) % Boxes.cloths.length] } }); list.push({ brush: true });
     await Promise.all([own && Boxes.load(own), ...list.filter(q => q.look && !q.own).map(q => Boxes.pic('thumb_' + q.look.shape))]);
     const tiles = list.map((q, i) => S.add(new Prop(null, 106 + i * 196, 1240, { z: 10, s: .29, w: 620, h: 440, pad: 6, pickOne: q, shade: () => q.look && !q.brush && Shade.box(q), paint: q.brush ? paintTile : q.own ? g => Boxes.thumb(g, q.own) : g => { const a = ART['thumb_' + q.look.shape]; if (a) a.draw(g, 0, 0); } })));
-    tiles.forEach((q, i) => S.wait(i * .12).then(() => { Sound.sfx('pop', { rate: 1 + i * .1 }); S.to(q, { y: 610 }, .55, Ease.back); })); await S.wait(.7); S.ask('box'); let k = 0; const hint = { mid: () => tiles[(S.t / 1.8 | 0) % tiles.length].mid() }, beat = S.every(1.1, () => tiles[k++ % tiles.length].squish(1.6)), got = await S.tapOn(tiles, { hint }); beat.stop();
+    tiles.forEach((q, i) => S.wait(i * .12).then(() => { Sound.sfx('pop', { rate: 1 + i * .1 }); S.to(q, { y: 610 }, .55, Ease.back); })); await S.wait(.7); S.ask(S.again ? 'back_box' : 'box'); S.line = 'box'; let k = 0; const hint = { mid: () => tiles[(S.t / 1.8 | 0) % tiles.length].mid() }, beat = S.every(1.1, () => tiles[k++ % tiles.length].squish(1.6)), got = await S.tapOn(tiles, { hint }); beat.stop();
     Sound.sfx('choose'); S.stars(got.x, got.y, 12); got.squish(3); for (const q of tiles) if (q !== got) leave(S, q, 0, 640);
-    if (got.pickOne.brush) { S.react(pal, 'wow'); Game.after = after; Game.made = true; await S.wait(.7); return null; }
-    Game.shelf = (Game.shelf + n) % all.length; look = got.pickOne.look; S.react(pal, 'happy'); await Boxes.load(look); from = lidProp(S, got.x, got.y, { z: 10, s: got.s, look, over: null }); S.drop(got);
+    UI.back('box', otherBox(S)); if (got.pickOne.brush) { S.react(pal, 'wow'); Game.after = after; Game.made = true; await S.wait(.7); return null; }
+    S.firstBox = Game.shelf; Game.shelf = (Game.shelf + n) % all.length; look = got.pickOne.look; S.react(pal, 'happy'); await Boxes.load(look); from = lidProp(S, got.x, got.y, { z: 10, s: got.s, look, over: null }); S.drop(got);
   }
   Game.look = look; S.layer(from, 12); await S.to(from, { x: 400, y: 610, s: BOX_K }, .55, Ease.back); const box = boxProp(S, 400, 610, { z: 9, s: BOX_K, look, ...more }); Sound.sfx('snap', { rate: 1.2 }); await leave(S, from, 0, -760, .5); return box;
 }
@@ -70,7 +72,7 @@ async function fillFlask(S, soup, X, pal) {
 }
 
 // ================================================================ packing the rice balls
-SCENES.pack = { bg: 'bg_kitchen', music: 'spring', voice: ['box', 'pack', 'one', 'two', 'three', 'four', 'close', 'packed', 'lovely'], async run(S) {
+SCENES.pack = { bg: 'bg_kitchen', music: 'spring', voice: ['box', 'back_box', 'pack', 'one', 'two', 'three', 'four', 'close', 'packed', 'lovely'], async run(S) {
   const f = Game.filling, rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true }); sides(S, rumi, pal);
   const box = await openBox(S, rumi, pal, 'pack', { n: 0, over: boxOver(f) }); if (!box) return 'boxes';
   // four rice balls in a little pile, and one slides into each place
@@ -79,11 +81,11 @@ SCENES.pack = { bg: 'bg_kitchen', music: 'spring', voice: ['box', 'pack', 'one',
   while (todo.length) {
     const i = box.n, q = riceAt(box.look, i), to = inBox(box, { x: q.x, y: q.y - 95 * q.s }), p = await S.dragTo(todo, { hint: todo[0], to: { ...to, rx: 92, ry: 80 } }); todo.splice(todo.indexOf(p), 1); S.say(count[i]); await S.to(p, { ...to, s: q.s * box.s, r: 0 }, .2, Ease.out); S.drop(p); box.n++; Sound.sfx('plop', { rate: 1 + i * .06 }); box.squish(2); S.stars(to.x, to.y, 6); if (todo.length) { S.react(pick([rumi, pal]), pick(['happy', 'giggle']), { vol: .55 }); S.line = 'pack'; }
   }
-  await S.wait(.5); await chooseSides(S, box, { rumi, pal, country: 'Japan', slots: Boxes.slots(box.look).sides }); await S.wait(.3); await closeBox(S, box, rumi, pal, 'packed'); return 'share';
+  await S.wait(.5); await chooseSides(S, box, { rumi, pal, country: 'Japan', slots: Boxes.slots(box.look).sides, back: otherBox(S) }); await S.wait(.3); await closeBox(S, box, rumi, pal, 'packed'); return 'share';
 } };
 
 // ================================================================ packing any other dish
-SCENES.lunch = { get bg() { return Dishes.card.kitchen; }, get counter() { return Dishes.card.counter; }, music: 'spring', voice: ['box', 'pack_dish', 'flask', 'flask_lid', 'close', 'packed_dish'], async run(S) {
+SCENES.lunch = { get bg() { return Dishes.card.kitchen; }, get counter() { return Dishes.card.counter; }, music: 'spring', voice: ['box', 'back_box', 'pack_dish', 'flask', 'flask_lid', 'close', 'packed_dish'], async run(S) {
   const card = Dishes.card, soup = SOUP[card.id], rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true }); sides(S, rumi, pal);
   const box = await openBox(S, rumi, pal, 'lunch', { food: 0, over: boxFood(card) }); if (!box) return 'boxes';
   const X = besideBox(), q = Boxes.slots(box.look), flask = soup ? await fillFlask(S, soup, X, pal) : null;
@@ -92,7 +94,7 @@ SCENES.lunch = { get bg() { return Dishes.card.kitchen; }, get counter() { retur
     await S.dragTo([p], { to: { ...to, rx: Math.max(100, q.main.w * box.s * .56), ry: Math.max(90, q.main.h * box.s * .56) } }); S.line = null; S.say(pick(['lovely', 'brilliant', 'thats_it'])); await S.to(p, { ...to, s: mainFit(a, q.main) * box.s, r: 0 }, .22, Ease.out); S.drop(p); box.food = 1; Sound.sfx('plop'); box.squish(2.4); S.stars(to.x, to.y, 10); S.react(pal, 'happy', { vol: .6 }); await S.wait(.7);
   }
   if (flask) await S.to(flask, { y: 1240 }, .45, Ease.in); // the flask makes room for the choices
-  await chooseSides(S, box, { rumi, pal, country: card.country, slots: q.sides, big: soup && q.main });
+  await chooseSides(S, box, { rumi, pal, country: card.country, slots: q.sides, big: soup && q.main, back: otherBox(S) });
   if (flask) S.to(flask, { y: 730 }, .5, Ease.back);
   await S.wait(.3); await closeBox(S, box, rumi, pal, 'packed_dish'); return 'table';
 } };
