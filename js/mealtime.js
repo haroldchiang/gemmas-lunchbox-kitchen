@@ -19,9 +19,9 @@ const Mealtime = (() => {
   const LIFT = { ramen: '#f0cf7c', beef_noodle_soup: '#ecd6a0', pad_thai: '#dc9a50', hot_pot: '#f1dca2' };
   const TOOL = { teriyaki_chicken: 'chopsticks', cabbage: 'chopsticks', ravioli: 'fork', trofie_pesto: 'fork', poutine: 'fork', macaroni_cheese: 'fork' };      // other bowls: a spoon
   const way = id => LIFT[id] ? 'lift' : id === 'spaghetti' ? 'twirl' : BOWL[id] ? 'feed' : 'chomp';
-  const COOL = ['onigiri', 'scones', 'pineapple_cake', 'pain_au_chocolat', 'kaya_toast', 'coco_bread', 'koulouri', 'pan_con_tomate', 'tamagoyaki', 'spring_rolls'];      // nothing to blow on
+  const COOL = ['onigiri', 'afternoon_tea', 'scones', 'pineapple_cake', 'pain_au_chocolat', 'kaya_toast', 'coco_bread', 'koulouri', 'pan_con_tomate', 'tamagoyaki', 'spring_rolls'];      // nothing to blow on
   // sauce round a messy mouth: always orange, yellow, green, brown or white, so that it can never look like a scratch
-  const SAUCE = { spaghetti: '#f08a3c', lasagne: '#f08a3c', pizza: '#f08a3c', ravioli: '#f08a3c', trofie_pesto: '#7fa838', butter_chicken: '#f0983a', mapo_tofu: '#ee8a3a', bibimbap: '#ee8a3a', hamburger: '#f4bd3a', macaroni_cheese: '#f6bd42', elote: '#fbeec6', poutine: '#96602f', scones: '#fff6e4', pan_con_tomate: '#f0984a', pierogi: '#fbf0d8', kaya_toast: '#a9b84c', ramen: '#c88a42', beef_noodle_soup: '#a8693a', pad_thai: '#d98f42', hot_pot: '#c88a42', cabbage: '#a8733c', teriyaki_chicken: '#8f5426' };
+  const SAUCE = { spaghetti: '#f08a3c', lasagne: '#f08a3c', pizza: '#f08a3c', ravioli: '#f08a3c', trofie_pesto: '#7fa838', butter_chicken: '#f0983a', mapo_tofu: '#ee8a3a', bibimbap: '#ee8a3a', hamburger: '#f4bd3a', macaroni_cheese: '#f6bd42', elote: '#fbeec6', poutine: '#96602f', scones: '#fff6e4', afternoon_tea: '#fff6e4', pan_con_tomate: '#f0984a', pierogi: '#fbf0d8', kaya_toast: '#a9b84c', ramen: '#c88a42', beef_noodle_soup: '#a8693a', pad_thai: '#d98f42', hot_pot: '#c88a42', cabbage: '#a8733c', teriyaki_chicken: '#8f5426' };
 
   // ================================================================ the meal
   // o: card, cast, dish (the food on the table), box (the lunchbox with box.sides; on the picnic it is the dish as well),
@@ -32,12 +32,12 @@ const Mealtime = (() => {
     let seats = []; M.front = () => { const s = View.wide ? 1 : .94, a = ART[dish.pic] || { ay: dish.h * .62 }, y = View.wide ? 762 : 770; return { x: 400, s, y: M.gone ? y : Math.min(y, dish.y - a.ay * dish.s + 300 * s) }; };      // the mouth stays above the food
     // when one friend leans in, the others make room
     M.spot = a => { const p = seats[cast.indexOf(a)]; if (!M.near) return p; if (a === M.near) return M.front(); const k = cast.filter(q => q !== M.near).indexOf(a); return { ...p, x: [View.wide ? -70 : 60, View.wide ? 868 : 740, View.wide ? 118 : 196][k] }; };
-    const onTable = [...new Set([dish, box])]; S.place = () => { if (M.gone) for (const q of onTable) q.y = M.base.get(q); theirs(); M.base = new Map(onTable.map(q => [q, q.y])); if (M.gone) for (const q of onTable) q.y += 460; seats = cast.map(a => ({ x: a.x, y: a.y, s: a.s })); for (const a of cast) a.pose(M.spot(a)); if (M.also) M.also(); }; S.place();
+    const onTable = [...new Set([dish, box])]; S.place = () => { if (M.gone) for (const q of onTable) q.y = M.base.get(q); theirs(); M.base = new Map(onTable.map(q => [q, q.y])); if (M.gone) for (const q of onTable) q.y = below(q, q.y); seats = cast.map(a => ({ x: a.x, y: a.y, s: a.s })); for (const a of cast) a.pose(M.spot(a)); if (M.also) M.also(); }; S.place();
     const plan = S.meal = [], did = n => plan.push(n); await needArt();
     const warm = COOL.includes(id) ? null : S.every(.5, () => { if (!M.cooled) S.steam(dish.x, dish.y - 190 * dish.s, 90, .7); });
 
     // the opening, and everybody has some food
-    const first = draw(['pass', 'cheers', ...(COOL.includes(id) ? [] : ['blow'])]); did(first); await PART[first](M);
+    const first = id === Tea.id ? 'tea' : draw(['pass', 'cheers', ...(COOL.includes(id) ? [] : ['blow'])]); did(first); await PART[first](M);
     // the first bite
     did(way(id)); await PART[way(id)](M); await munch(M, 1, M.hot);
     if (M.hot) { await S.say('spicy'); await S.wait(.8); } else { cast.forEach(a => S.hearts(a.x, a.y - 620 * a.s, 2)); S.react(cast[2], 'purr'); await S.say('yum'); }
@@ -68,8 +68,9 @@ const Mealtime = (() => {
   // a friend leans in close, over the food; the others make room
   async function lean(M, a, z = 7) { M.near = a; M.S.layer(a, M.table ? 7 : z); a.busy = true; await Promise.all(M.cast.map(q => M.S.to(q, M.spot(q), .55, q === a ? Ease.back : Ease.io))); }
   async function home(M) { const a = M.near; if (!a) return; M.near = null; M.S.line = null; await Promise.all(M.cast.map(q => M.S.to(q, M.spot(q), .45))); M.S.layer(a, 3 + (M.cast.indexOf(a) % 2) * .1); if (!a.hold) holding(M, a); }
-  // the food on the table slides down for a moment, and comes back to where the scene wants it
-  function clear(M) { const { S, dish, box } = M, l = [...new Set([dish, box])], base = q => M.base.get(q); const was = M.cooled; M.cooled = M.gone = true; const go = Promise.all(l.map(q => S.to(q, { y: base(q) + 460 }, .45, Ease.in))); return async () => { await go; M.cooled = was; M.gone = false; await Promise.all(l.map(q => S.to(q, { y: base(q) }, .5, Ease.back))); S.place(); }; }
+  // the food on the table slides down for a moment, and comes back to where the scene wants it. Tall things, such as the cake stand, go down until nothing of them is to be seen
+  const below = (q, y) => Math.max(y + 460, View.B + 40 + q.y - q.box().y0);
+  function clear(M) { const { S, dish, box } = M, l = [...new Set([dish, box])], base = q => M.base.get(q); const was = M.cooled; M.cooled = M.gone = true; const go = Promise.all(l.map(q => S.to(q, { y: below(q, base(q)) }, .45, Ease.in))); return async () => { await go; M.cooled = was; M.gone = false; await Promise.all(l.map(q => S.to(q, { y: base(q) }, .5, Ease.back))); S.place(); }; }
   const crumbs = (M, a, n = 6) => { const m = mouth(a), k = kOf(a); for (let i = 0; i < n; i++) M.S.puff(null, m.x + rand(-26, 26) * k, m.y + 8, { dot: CRUMB[M.card.serve.eat] || '#fff3da', vx: rand(-90, 90), vy: rand(-70, 10), g: 520, s: 1.1 * k + .3, r: rand(0, 3), life: .6, z: 30 }); };
   const noise = M => Sound.sfx(M.slurp ? 'slurp' : M.card.serve.eat === 'crunch' || M.id === 'onigiri' ? 'crunch' : 'squish', { vol: .8 });
   async function munch(M, n, spicy) { const { S, cast } = M; cast.forEach((a, i) => S.wait(i * .13).then(() => { a.bites = n; a.chew = 1.5; a.mood = 'yum'; S.noise(a, 'munch', .8); crumbs(M, a, 5); })); noise(M); if (M.id === 'onigiri') Sound.sfx('nori', { vol: .6 }); await S.wait(1.5); if (spicy) cast.forEach((a, i) => S.wait(i * .18).then(() => spice(S, a, a.id === 'toast' ? 1.25 : 1))); }
@@ -97,6 +98,8 @@ const Mealtime = (() => {
       await S.stroke({ way: 'any', zone: { x: dish.x, y: dish.y - 130, rx: 260, ry: 170 }, need: 1500, tap: 0, sound: 'whoosh', gap: 420, on: (p, d, x) => { if (Math.abs(x - lx) > 3) { dir = Math.sign(x - lx); lx = x; } while (gone < Math.floor(p * clouds.length)) { const c = clouds[gone++]; S.to(c, { x: c.x + dir * rand(260, 420), y: c.y - rand(40, 160), a: 0, s: c.k * 1.5 }, .8, Ease.out).then(() => S.drop(c)); } if (S.t - puffT > .45) { puffT = S.t; for (const a of cast) { a.mood = 'wow'; a.mouthTo = .3; const m = mouth(a); S.puff('fx_steam', m.x, m.y, { vx: (dish.x - m.x) * .5, vy: 150, life: .7, s: .12, s1: .5, a: .4, z: 22 }); } } } });
       M.cooled = true; cast.forEach(a => a.settle()); await well(M, 'meal_blow_done', dish.x, dish.y - 150); await Promise.all(cast.map((a, i) => S.wait(i * .16).then(() => help(M, a, i)))); await S.wait(.2);
     },
+    // afternoon tea: the child pours it (tea.js)
+    async tea(M) { await Tea.pour(M, { clear, drink, help }); },
     // cheers: the child's cup meets the others in the middle
     async cheers(M) {
       const { S, cast } = M, y = () => View.wide ? 700 : 716, back = clear(M);
@@ -193,7 +196,7 @@ const Mealtime = (() => {
   };
 
   async function drink(M, cups, pic) {
-    const { S, cast } = M; await Promise.all(cups.map((m, i) => S.arc(m, cast[i].x, cast[i].y - 300 * cast[i].s, .5, 60, { s: .5, r: 0 }).then(() => { S.drop(m); const a = cast[i]; a.full = 1; a.hold = g => pic === 'milk' ? milkGlass(g, a.full) : waterCup(g, a.full); a.heavy = false; a.holdW = pic === 'milk' ? 54 : 60; a.setRest({ armL: -2.72, armR: -2.72, mood: 'yum' }); S.to(a, { full: .06 }, pic === 'milk' ? 2 : 1.3); })));
+    const { S, cast } = M; await Promise.all(cups.map((m, i) => S.arc(m, cast[i].x, cast[i].y - 300 * cast[i].s, .5, 60, { s: .5, r: 0 }).then(() => { S.drop(m); const a = cast[i]; a.full = 1; a.hold = g => pic === 'milk' ? milkGlass(g, a.full) : pic === 'tea' ? (g.translate(0, 62), Tea.cup(g, a.full)) : waterCup(g, a.full); a.heavy = false; a.holdW = pic === 'milk' ? 54 : 60; a.setRest({ armL: -2.72, armR: -2.72, mood: 'yum' }); S.to(a, { full: .06 }, pic === 'milk' ? 2 : 1.3); })));
     Sound.sfx('gulp', { gap: 0 }); S.wait(.85).then(() => Sound.sfx('gulp')); cast.forEach(a => { a.heatTo = 0; a.spicy = 0; }); await S.wait(pic === 'milk' ? 2.1 : 1.5); cast.forEach(a => { a.hold = null; a.setRest({ mood: 'calm' }); a.settle(); a.act('tummy'); }); S.noise(cast[1], 'purr');
   }
   async function chilli(M) {

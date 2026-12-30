@@ -68,14 +68,16 @@ async function rumiHelps(S, o, R) {
   };
 }
 
-// ---- how food looks when it has had too long. The finished picture is painted over: black for burnt, pale for soggy.
+// ---- how food looks when it has had too long. The finished picture is painted over: black for burnt, pale for soggy, evenly dark for tea that is too strong.
+// What lies over the food, such as the lid of a teapot (over: true), stays as it was.
+const things = (L, on) => [].concat(L ?? []).filter(q => !!q.over === on);
 function spoilt(p, how) {
-  const key = how, C = p.bad || (p.bad = {}); if (C[key] && C[key].of === p.stages) return C[key].c; const K = 1.4, c = canvas(1000 * K, 700 * K), g = c.getContext('2d'); g.scale(K, K); g.translate(500, 380); layers(g, p.stages[p.stages.length - 1]); for (const e of p.extra) { g.save(); g.translate(e.x, e.y); if (e.r) g.rotate(e.r); ART[e.pic].draw(g, 0, 0, e.s || 1); g.restore(); }
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = how === 'burn' ? 'rgba(44,22,12,.7)' : 'rgba(222,206,164,.5)'; g.fillRect(-500, -380, 1000, 700);
-  for (let i = 0; i < 70; i++) { const x = rand(-300, 300), y = rand(-170, 170), r = rand(12, 44), q = g.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, how === 'burn' ? i % 3 ? 'rgba(14,8,6,.6)' : 'rgba(150,74,30,.3)' : 'rgba(170,150,110,.3)'); q.addColorStop(1, 'rgba(20,10,6,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  const key = how, C = p.bad || (p.bad = {}); if (C[key] && C[key].of === p.stages) return C[key].c; const K = 1.4, c = canvas(1000 * K, 700 * K), g = c.getContext('2d'); g.scale(K, K); g.translate(500, 380); layers(g, things(p.stages[p.stages.length - 1], false)); for (const e of p.extra) { g.save(); g.translate(e.x, e.y); if (e.r) g.rotate(e.r); ART[e.pic].draw(g, 0, 0, e.s || 1); g.restore(); }
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = how === 'burn' ? 'rgba(44,22,12,.7)' : how === 'strong' ? 'rgba(38,16,6,.66)' : 'rgba(222,206,164,.5)'; g.fillRect(-500, -380, 1000, 700);
+  if (how !== 'strong') for (let i = 0; i < 70; i++) { const x = rand(-300, 300), y = rand(-170, 170), r = rand(12, 44), q = g.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, how === 'burn' ? i % 3 ? 'rgba(14,8,6,.6)' : 'rgba(150,74,30,.3)' : 'rgba(170,150,110,.3)'); q.addColorStop(1, 'rgba(20,10,6,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
   C[key] = { of: p.stages, c }; return c;
 }
-const drawSpoilt = (g, p) => { for (const how of ['burn', 'soggy']) if (p[how] > .01) { const a = g.globalAlpha; g.globalAlpha = a * Math.min(1, p[how]); g.drawImage(spoilt(p, how), -500, -380, 1000, 700); g.globalAlpha = a; } };
+const drawSpoilt = (g, p) => { for (const how of ['burn', 'soggy', 'strong']) if (p[how] > .01) { const a = g.globalAlpha; g.globalAlpha = a * Math.min(1, p[how]); g.drawImage(spoilt(p, how), -500, -380, 1000, 700); g.globalAlpha = a; layers(g, things(p.stages[Math.min(p.stages.length - 1, Math.floor(p.at + 1e-6))], true)); } };
 // froth that climbs over the rim of a pot and runs down the side
 function froth(g, k, rx, ry, t, c = [252, 246, 230]) {
   if (k < .01) return; const tone = (d, a = 1) => rgba([...c.map(v => clamp(v + d, 0, 255)), a]); g.save();

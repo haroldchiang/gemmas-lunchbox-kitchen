@@ -15,7 +15,7 @@ const CAST = {
   pip: { name: 'Pip', line: '#4a2a1c', lid: '#80532f', blush: 'rgba(255,125,105,', tail: [96, -50, 0], size: .97, lash: 0, bite: 'teeth', food: 'salmon', likes: ['seafood', 'rice'], favourites: ['pad_thai', 'chicken_rice', 'spring_rolls', 'roti_prata'] },
   bramble: { name: 'Bramble', line: '#4a2a1c', lid: '#dcbd93', blush: 'rgba(255,125,115,', tail: [92, -46, 0], size: .88, lash: 0, bite: 0, food: 'salmon', likes: ['dumplings', 'baking'], favourites: ['pierogi', 'soup_dumplings', 'ravioli', 'coco_bread'] },
   radish: { name: 'Radish', line: '#6a3a2c', lid: '#c08c5a', blush: 'rgba(255,125,135,', tail: [94, -50, 0], size: .97, lash: 1, bite: 'teeth', food: 'tuna', likes: ['vegetables', 'crunchy'], favourites: ['trofie_pesto', 'bibimbap', 'pan_con_tomate', 'koulouri'] },
-  sesame: { name: 'Sesame', line: '#120d14', eyeLine: '#d9cfe6', lid: '#565062', blush: 'rgba(235,120,150,', tail: [102, -52, 0], size: 1, lash: 1, bite: 'fangs', food: 'salmon', likes: ['egg', 'fine'], favourites: ['tamagoyaki', 'ramen', 'teriyaki_chicken', 'spaghetti', 'pizza'] },
+  sesame: { name: 'Sesame', line: '#120d14', eyeLine: '#d9cfe6', lid: '#565062', blush: 'rgba(235,120,150,', tail: [102, -52, 0], size: 1, lash: 1, bite: 'fangs', food: 'salmon', likes: ['egg', 'fine'], favourites: ['afternoon_tea', 'tamagoyaki', 'ramen', 'teriyaki_chicken', 'spaghetti', 'pizza'] },
 };
 
 // MANNERS: what makes each friend that friend.

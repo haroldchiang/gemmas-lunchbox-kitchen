@@ -106,6 +106,7 @@ window.SHARED_META = {
   "cheese_block": {"w":190.0,"h":170.0,"ax":95.0,"ay":118.0},
   "chilli": {"w":245.0,"h":189.0,"ax":117.28,"ay":164.32},
   "chopsticks": {"w":330.0,"h":430.0,"ax":62.0,"ay":370.0},
+  "cooling_rack": {"w":740.0,"h":390.0,"ax":370.0,"ay":170.0},
   "counter_family_table": {"w":1760.0,"h":560.0,"ax":880.0,"ay":0.0},
   "counter_hanok": {"w":1760.0,"h":560.0,"ax":880.0,"ay":0.0},
   "counter_hawker_centre": {"w":1760.0,"h":560.0,"ax":880.0,"ay":0.0},
