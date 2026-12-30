@@ -9,7 +9,7 @@ The version number is shown on the title screen.
 ## Credits
 
 - The recipes, facts and folk tunes list their sources in the game, in the grown-ups' corner.
-- All music is a new arrangement of a classical piece or a traditional tune. No existing recording is used.
+- All music is our own version of a classical piece or a traditional tune, and no existing recording is used. The Danish music is from Carl Nielsen's *Moderen*, Op. 41 (1921); the flute and harp notes are his, and the other parts are ours.
 - Orchestra sounds in the folk tunes: [MuseScore General SoundFont](https://people.debian.org/~tg/sf/MuseScore_General_Full.copyright) (MIT licence, with some public domain and CC0 parts).
 - Narrator: a synthetic voice made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0 licence).
 
