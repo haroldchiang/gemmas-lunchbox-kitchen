@@ -72,3 +72,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid 
 .list img { flex: none; width: 52px; height: 42px; object-fit: contain; }
 .list .where { margin-left: auto; font-weight: 400; font-size: 15px; opacity: .8; text-align: right; }
 .list p { margin: 0 0 10px; }
+
+/* the title has two round buttons: cooking on the left, a day with a friend on the right */
+#care { position: absolute; left: 50%; bottom: max(40px, calc(var(--b) + 8.600vh)); margin-left: 22px; background: radial-gradient(circle at 34% 28%, #8fd6c8, #3f9c8e 55%, #2b7a6e); box-shadow: 0 10px 0 #1c574e, 0 18px 26px rgba(60, 30, 10, .4), inset 0 0 0 6px rgba(255, 255, 255, .5); will-change: scale; }
+.two #play { margin-left: -170px; }

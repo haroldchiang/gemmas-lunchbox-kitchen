@@ -199,9 +199,10 @@ class Actor {
     g.translate(0, -hop + duck * 168); g.rotate(this.lean + Math.sin(this.t * .9) * .008 * (w.sway || 1)); g.scale((1 - sq * .6) * (this.spin ? turned(this.spin) : 1), 1 + sq);
     if (ball > .5 && ART[this.id + '_ball']) { const u = clamp((ball - .5) * 2, 0, 1); g.rotate(this.roll); ART[this.id + (this.peep ? '_peep' : '_ball')].draw(g, 0, 0, 1.3 + (1 - u) * .12, 1.3 - (1 - u) * .1); g.restore(); return; }
     if (ball) g.scale(1 + ball * .16, 1 - ball * .62);
+    if (this.extra) this.extra.back(g, this);      // clothes, mud and soap: js/care.js
     // tail
     if (!this.noTail) { g.save(); g.translate(c.tail[0], c.tail[1]); g.rotate(c.tail[2] + Math.sin(this.t * 1.7) * .09 * (w.sway || 1)); ART[this.id + '_tail'].draw(g, 0, 0, .92); g.restore(); }
-    g.save(); g.scale(1 - br + this.chest * .03, 1 + br); ART[this.id + '_body'].draw(g, 0, 0); g.restore();
+    g.save(); g.scale(1 - br + this.chest * .03, 1 + br); ART[this.id + '_body'].draw(g, 0, 0); g.restore(); if (this.extra) this.extra.body(g, this);
     if (this.hold || Math.max(this.gripL, this.gripR) > .02) {
       this.head(g, c, br); if (this.hold) { g.save(); g.translate(0, lerp(-262, -352, this.up)); g.scale(this.holdS, this.holdS); this.hold(g); g.restore(); } this.holding(g, aL, aR);
     } else {
@@ -226,7 +227,7 @@ class Actor {
     const ch = this.chew > 0 ? Math.sin(this.t * 19) : 0, hot = this.heat;
     g.save(); g.translate(0, -436 - br * 330 + ch * 2.5 + this.nod); g.rotate(this.tilt + Math.sin(this.t * 1.3) * .014 + (hot > .3 ? Math.sin(this.t * 26) * .008 * hot : 0)); g.scale(1 + ch * .012, 1 - ch * .012);
     const ear = ART[this.id + '_ear']; if (ear) for (const m of [-1, 1]) { g.save(); g.translate(m * 62, -128); g.scale(m, 1); g.rotate((m < 0 ? .1 : .34) + this.ear * (m < 0 ? 1 : .8) + Math.sin(this.t * 2.3 + m) * .02); ear.draw(g, 0, 0, .96, m < 0 ? .98 : .94); g.restore(); }
-    ART[this.id + '_head'].draw(g, 0, 0); if (!this.still(g, c, ch)) this.face(g, c, ch);
+    ART[this.id + '_head'].draw(g, 0, 0); if (!this.still(g, c, ch)) this.face(g, c, ch); if (this.extra) this.extra.head(g, this);
     if (this.id === 'rumi') { g.save(); g.translate(4, -138); g.rotate(-.05 + this.hat); ART.hat.draw(g, 0, 0, 1.02); g.restore(); }
     g.restore();
   }

@@ -37,11 +37,14 @@ function sprite(g, owner, sign, k, b, paint) {
 // an empty canvas of this size, the old one if it fits
 function blank(f, w, h) { const c = f.c || (f.c = document.createElement('canvas')); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const p = c.getContext('2d'); p.setTransform(1, 0, 0, 1, 0, 0); p.globalAlpha = 1; p.clearRect(0, 0, w, h); return p; }
 
+// Some families of small pictures lie together in one file: art/<family>.json holds them by name. ART_PACK says which picture is in which file.
+const packs = new Map();
+function packed(file) { if (!packs.has(file)) { const p = fetch('art/' + file + '.json').then(r => { if (!r.ok) throw new Error(file + ' ' + r.status); return r.json(); }); packs.set(file, p); p.catch(() => packs.delete(file)); } return packs.get(file); }
 function loadPicture(name, m, base = 'art/') {
   return new Promise((done) => {
     const img = new Image(); img.decoding = 'async';
     img.onload = () => { ART[name] = new (/_mitt$/.test(name) ? Arm : Picture)(img, m, (window.TRIM || {})[name]); done(true); };
     img.onerror = () => { console.error('Picture did not load: ' + name); done(false); };
-    img.src = m.src || base + name + '.webp';
+    const file = !m.src && (window.ART_PACK || {})[name]; if (file) packed(file).then(o => { img.src = o[name]; }).catch(() => img.onerror()); else img.src = m.src || base + name + '.webp';
   });
 }
