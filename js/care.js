@@ -86,18 +86,23 @@ const Care = (() => {
     hide: { at: ['out', .27, .6], tall: [.84, .5], w: 170, h: 132, stop: [.2, .1], of: [['care_bush', .42, 0, 60]] },
     bubbles: { at: ['out', .8, .9], tall: [.5, .94], w: 136, h: 150, stop: [-.2, .02], of: [['care_h_bubbles', .74, 0, 72]] },
   };
+  // only for hide and seek: the cupboard under the stairs, with its door half open
+  const STAIRS = { at: ['down', 466, 712], w: 88, h: 116, stop: ['down', 410, 716], paint(p) { p.save(); p.clip(new Path2D(NOOK)); p.fillStyle = '#efe2c6'; p.fillRect(-42, -70, 38, 130); p.strokeStyle = '#b59a6c'; p.lineWidth = 3; p.strokeRect(-36, 26, 26, 24); p.fillStyle = '#8a6a3c'; p.fillRect(-6, -70, 3, 130); p.restore(); p.fillStyle = '#d9a63c'; p.beginPath(); p.arc(-12, 12, 3.6, 0, TAU); p.fill(); } };
   // the way through the home: upstairs, two flights with a half-landing between them (they are painted in care_house), the hall, the door, the garden. The list runs from the top to the garden
   const wayOf = w => [['up', 388, 394], ['stairs', 388, 414], ['stairs', 494, 568], ['down', 386, 716], w ? ['down', 838, 716] : ['down', 440, 716], ['out', w ? 0 : .5, w ? .5 : 0]], LEVEL = { up: 0, stairs: 1, down: 2, out: 3 };
-  SCENES.care_home = { bg: 'bg_care_garden', music: 'cl_flaxen', get voice() { return ['care_mud_' + today().id, 'care_h_mud', 'care_h_all', ...JOBS.map(j => 'care_h_' + j)]; }, async run(S) {
-    const d = today(), first = !d.told; await Promise.all([load(), Friends.load([d.id]), need(['side_strawberries'])]); only([d.id]); UI.back('friend', () => Back.to('care_pick'));
+  SCENES.care_home = { bg: 'bg_care_garden', music: 'cl_flaxen', get voice() { return ['care_mud_' + today().id, 'care_h_mud', 'care_h_all', ...JOBS.map(j => 'care_h_' + j)]; }, run: S => rooms(S) };
+  // the home with everything in it, and a friend who walks where the finger points. game: what is played there (hide and seek); without it, each thing begins what it is for
+  async function rooms(S, game) {
+    const d = today(), first = !d.told; await Promise.all([load(), Friends.load(game ? FRIENDS : [d.id])]); if (!game) { only([d.id]); UI.back('friend', () => Back.to('care_pick')); }
     const H = { x: 0, y: 0, k: 1, gx: 0, gy: 0, gw: 1, gh: 1 }, muddy = d.mud.length > 0, want = d.order.find(j => !d.done.has(j)) || 'bed', wish = want === 'play' ? GAMES.find(n => !d.played.has(n)) || 'maze' : want;
     const spot = ([z, u, v]) => z === 'out' ? [H.gx + u * H.gw, H.gy + v * H.gh] : [H.x + u * H.k, H.y + v * H.k];
     const home = S.prop('care_house', 0, 0, { z: .5, shade: 0 }), stones = S.add(new Prop(null, 0, 0, { z: .6, w: 1, h: 1, shade: 0, paint(g) { const way = wayOf(View.wide), [x0, y0] = spot(way[4]), [x1, y1] = spot(way[5]); for (let i = 0; i < 4; i++) { const k = .22 + i * .32, x = x0 + (x1 - x0) * k + (View.wide ? 34 : i % 2 ? 9 : -9), y = y0 + (y1 - y0) * k + (View.wide ? 4 : 12); g.fillStyle = 'rgba(60,70,20,.3)'; g.beginPath(); g.ellipse(x + 2, y + 5, 34, 11, 0, 0, TAU); g.fill(); g.fillStyle = '#d9cbb0'; g.beginPath(); g.ellipse(x, y, 34, 11, 0, 0, TAU); g.fill(); g.fillStyle = '#ece1cb'; g.beginPath(); g.ellipse(x - 3, y - 2, 27, 7.5, 0, 0, TAU); g.fill(); } } }));
-    const list = Object.entries(THINGS).map(([n, t]) => S.add(new Prop(null, 0, 0, { z: 2, n, it: t, w: t.w, h: t.h, shade: 0, paint(g, q) {
-      const all = p => { for (const [pic, s, x, y] of t.of) put(p, pic, x, y, s); }, box = [-t.w / 2 - 34, -t.h / 2 - 40, t.w / 2 + 36, t.h / 2 + 34];
-      if (q.glow > .02 && q.n === wish) { g.save(); g.globalAlpha *= Math.min(1, q.glow / .55) * (.78 + Math.sin(S.t * 2.2) * .22); sprite(g, q.halo = q.halo || {}, 'halo', fine(q), box, p => { const c = document.createElement('canvas'), m = p.getTransform(); c.width = p.canvas.width; c.height = p.canvas.height; const u = c.getContext('2d'); u.setTransform(m); all(u); p.setTransform(1, 0, 0, 1, 0, 0); for (const [tone, r] of [['#ffb21a', 20], ['#ffd84a', 13], ['#fff3b0', 6]]) for (let i = 0; i < 4; i++) { p.shadowColor = tone; p.shadowBlur = r * m.a; p.drawImage(c, 0, 0); } }); g.restore(); }      // the thing that the friend wishes for has a golden edge that breathes slowly
-      sprite(g, q, n, fine(q), box, all); if (d.done.has(n) || d.played.has(n)) star(g, t.w / 2 - 14, -t.h / 2 + 18, .5); } }))), thing = n => list.find(q => q.n === n);
-    const placeOf = t => t.at[0] === 'out' ? ['out', ...(View.wide ? t.at.slice(1) : t.tall)] : t.at, stopAt = n => { const t = THINGS[n]; if (t.at[0] !== 'out') return t.stop; const [, u, v] = placeOf(t), m = n === 'hide' && !View.wide ? -1 : 1; return ['out', clamp(u + t.stop[0] * m * (View.wide ? 1 : .7), .06, .94), clamp(v + t.stop[1], 0, 1)]; };
+    if (game) S.add(new Prop(null, 0, 0, { z: 1.8, w: 1, h: 1, shade: 0, tick() { const q = thing('stairs'); this.x = q.x; this.y = q.y; this.s = H.k; }, paint(g, q) { sprite(g, q, 'nook', fine(q), [-46, -68, 46, 58], p => { const c = p.createLinearGradient(0, -60, 0, 54); c.addColorStop(0, '#4f3320'); c.addColorStop(1, '#86603c'); p.fillStyle = c; p.fill(new Path2D(NOOK)); }); } }));
+    const list = Object.entries(game ? { ...THINGS, stairs: STAIRS } : THINGS).map(([n, t]) => S.add(new Prop(null, 0, 0, { z: 2, n, it: t, w: t.w, h: t.h, shade: 0, paint(g, q) {
+      const all = p => { if (t.paint) t.paint(p); else for (const [pic, s, x, y] of t.of) put(p, pic, x, y, s); }, box = [-t.w / 2 - 34, -t.h / 2 - 40, t.w / 2 + 36, t.h / 2 + 34];
+      if (q.glow > .02 && (game || q.n === wish)) { g.save(); g.globalAlpha *= Math.min(1, q.glow / .55) * (.78 + Math.sin(S.t * 2.2) * .22); sprite(g, q.halo = q.halo || {}, 'halo', fine(q), box, p => { const c = document.createElement('canvas'), m = p.getTransform(); c.width = p.canvas.width; c.height = p.canvas.height; const u = c.getContext('2d'); u.setTransform(m); all(u); p.setTransform(1, 0, 0, 1, 0, 0); for (const [tone, r] of [['#ffb21a', 20], ['#ffd84a', 13], ['#fff3b0', 6]]) for (let i = 0; i < 4; i++) { p.shadowColor = tone; p.shadowBlur = r * m.a; p.drawImage(c, 0, 0); } }); g.restore(); }      // the thing that the friend wishes for has a golden edge that breathes slowly
+      sprite(g, q, n, fine(q), box, all); if (!game && (d.done.has(n) || d.played.has(n))) star(g, t.w / 2 - 14, -t.h / 2 + 18, .5); } }))), thing = n => list.find(q => q.n === n);
+    const placeOf = t => t.at[0] === 'out' ? ['out', ...(View.wide ? t.at.slice(1) : t.tall)] : t.at, stopAt = n => { const t = n === 'stairs' ? STAIRS : THINGS[n]; if (t.at[0] !== 'out') return t.stop; const [, u, v] = placeOf(t), m = n === 'hide' && !View.wide ? -1 : 1; return ['out', clamp(u + t.stop[0] * m * (View.wide ? 1 : .7), .06, .94), clamp(v + t.stop[1], 0, 1)]; };
     const a = dressed(S, 0, 0, .27, { z: 4, idles: false }), dream = S.add(new Prop(null, 0, 0, { z: 7, s: 0, w: 1, h: 1, shade: 0, k: 0, paint(g, q) { sprite(g, q, wish, fine(q), [-116, -94, 124, 134], p => { bubble(p, 0); const t = THINGS[wish], k = Math.min(136 / t.w, 108 / t.h); p.scale(k, k); for (const [pic, s, x, y] of t.of) put(p, pic, x, y, s); }); } }));
     // where the friend is: on the way from a to b, t of it behind them; then comes the rest of the way
     const W = { a: null, b: null, t: 1, rest: [], goal: null, finger: null, still: 0, step: 0, lean: 0 }, here = () => { const [x0, y0] = spot(W.a), [x1, y1] = spot(W.b); return [x0 + (x1 - x0) * W.t, y0 + (y1 - y0) * W.t]; };
@@ -109,12 +114,12 @@ const Care = (() => {
       const l = long(p, [q]), r0 = route(p, to), r1 = route(q, to); if (t < 1 && l * t + long(p, r0) < l * (1 - t) + long(q, r1)) Object.assign(W, { a: q, b: p, t: 1 - t, rest: r0 }); else W.rest = r1;
     };
     const floorAt = (x, y) => { const u = (x - H.x) / H.k, v = (y - H.y) / H.k; return (View.wide ? u < 880 : v < 750) ? v < 415 ? ['up', clamp(u, 42, 838), 394] : ['down', clamp(u, 42, 838), 716] : ['out', clamp((x - H.gx) / H.gw, .04, .96), clamp((y - H.gy) / H.gh, .02, 1)]; };
-    const steer = (x, y, near) => { const c = near && Math.hypot(x - dream.x, y - dream.y) < 78 * H.k ? thing(wish) : null, got = c ? { q: c } : S.nearest(list, x, y, 0, near ? Infinity : 1); W.goal = got ? got.q : null; W.still = 0; head(got ? stopAt(got.q.n) : floorAt(x, y)); S.idle = 0; if (near && got) { Sound.sfx('pop', { vol: .4 }); got.q.squish(1.6); } a.look(x, y); };
+    const steer = (x, y, near) => { const c = near && !game && Math.hypot(x - dream.x, y - dream.y) < 78 * H.k ? thing(wish) : null, got = c ? { q: c } : S.nearest(list, x, y, 0, near ? Infinity : 1); W.goal = got ? got.q : null; W.still = 0; head(got ? stopAt(got.q.n) : floorAt(x, y)); S.idle = 0; if (near && got) { Sound.sfx('pop', { vol: .4 }); got.q.squish(1.6); } a.look(x, y); };
     const stand = () => { const [x, y] = here(); a.x = x; a.y = y - Math.abs(Math.sin(W.step)) * 7 * H.k; a.lean = W.lean + Math.sin(W.step) * .035 * (W.on ? 1 : 0); };
     S.place = () => {
       const w = View.wide, { l, r, t, b, L, R } = View; H.k = w ? Math.min((b - t + 10) / 760, (r - l) * .69 / 880) : Math.min((R - L - 8) / 880, (b - t) * .69 / 760); H.x = w ? l - 4 : 400 - 440 * H.k; H.y = w ? b - 744 * H.k : t - 4;
       Object.assign(H, w ? { gx: H.x + 880 * H.k + 44, gy: Math.min(b - 150, 604), gw: r - H.x - 880 * H.k - 84 } : { gx: l + 20, gy: H.y + 778 * H.k, gw: r - l - 40 }); H.gh = b - 4 - H.gy; Object.assign(home, { x: H.x, y: H.y, s: H.k }); list.forEach(q => { const [x, y] = spot(placeOf(q.it)); q.s = H.k; q.x = x; q.y = y - q.it.h / 2 * H.k; q.z = q.it.at[0] === 'out' ? 2 + y / 1000 : 2; }); a.s = .27 * H.k;
-      if (!W.a || W.w !== w) { const p = W.goal ? stopAt(W.goal.n) : d.at ? stopAt(d.at) : W.a && W.b[0] !== 'stairs' && W.b[0] !== 'out' ? W.b : ['out', w ? .1 : .62, w ? 1 : .5]; Object.assign(W, { a: p, b: p, t: 1, rest: [], w }); } stand(); dream.k = H.k * .72;
+      if (!W.a || W.w !== w) { const p = W.goal ? stopAt(W.goal.n) : game ? ['down', 300, 716] : d.at ? stopAt(d.at) : W.a && W.b[0] !== 'stairs' && W.b[0] !== 'out' ? W.b : ['out', w ? .1 : .62, w ? 1 : .5]; Object.assign(W, { a: p, b: p, t: 1, rest: [], w }); } stand(); dream.k = H.k * .72;
     }; S.place();
     const walk = dt => {
       const live = S.w && S.w.home; let left = 285 * H.k * dt, moved = 0; const x0 = a.x; if (live) for (let i = 0; i < 6 && left > .01; i++) { if (W.t >= 1) { if (!W.rest.length) break; W.a = W.b; W.b = W.rest.shift(); W.t = 0; } const [p, q] = [spot(W.a), spot(W.b)], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < .5) { W.t = 1; continue; } const s = Math.min(left, l * (1 - W.t)); W.t = Math.min(1, W.t + s / l); if (1 - W.t < 1e-4) W.t = 1; left -= s; moved += s; }
@@ -130,6 +135,7 @@ const Care = (() => {
       move(id, x, y) { if (!(this.w && this.w.home)) return move.call(this, id, x, y); const p = this.touch.get(id); if (!p) return; if (Nap.on) Nap.wake(); else Pace.touch(); p.x = x; p.y = y; if (W.finger !== id || !W.led && Math.hypot(x - W.fx, y - W.fy) < 26) return; W.led = true; if (Math.hypot(x - W.fx, y - W.fy) < 9) return; W.fx = x; W.fy = y; steer(x, y, false); },
       release(id) { const p = this.touch.get(id); release.call(this, id); if (W.finger === id) { W.finger = null; if (W.led && p && this.w && this.w.home) steer(p.x, p.y, true); } },
     });
+    if (game) return game(S, { a, H, W, list, thing });
     if (want === 'bed') S.tint = { c: '#2a3470', a: .26 }; a.setRest({ mood: muddy ? 'oops' : want === 'bed' ? 'calm' : 'happy', lid: want === 'bed' ? .5 : 0 });
     S.wait(.5).then(() => { dream.up = true; }); let open = true; S.wait(.5).then(async () => { if (muddy) { S.react(a, 'oops'); if (first) { d.told = true; await S.say('care_mud_' + d.id); } } else { S.react(a, want === 'bed' ? 'sleepy' : want === 'eat' ? 'purr' : 'happy'); if (!d.free) { d.free = true; if (open) await S.say('care_h_all'); } } if (open) { const g = W.goal && W.goal.n; if (g && (!muddy || g === 'bath')) Object.assign(S, { line: 'care_h_' + want, idle: 0, asks: 0 }); else S.ask('care_h_' + want); } });      // whoever is on the way to something already needs no telling
     for (;;) {
@@ -137,7 +143,7 @@ const Care = (() => {
       if (muddy && q.n !== 'bath') { S.react(a, 'oops'); thing('bath').wobble(.8); S.ask('care_h_mud'); continue; }      // a muddy friend may look round, but the bath comes first
       open = false; S.line = null; d.at = q.n; dream.up = false; S.to(dream, { s: 0 }, .2); Sound.sfx('choose'); S.stars(q.x, q.y, 12); q.squish(3); a.setRest({ mood: 'happy' }); S.react(a, 'happy'); await S.wait(.9); return 'care_' + q.n;
     }
-  } };
+  }
 
   // ================================================================ the bath
   SCENES.care_bath = { bg: 'bg_care_bathroom', music: 'cl_swan', voice: ['care_b_tap', 'care_b_warm', 'care_b_soap', 'care_b_scrub', 'care_b_rinse', 'care_b_dry', 'care_b_done'], async run(S) {
@@ -224,7 +230,7 @@ const Care = (() => {
 
   // ================================================================ four games, three in the garden and one in the playroom; a game that was played today has a star at its place in the home
   const GAMES = ['maze', 'hide', 'bubbles', 'wool'];
-  for (const n of GAMES) SCENES['care_' + n] = { bg: { wool: 'bg_care_playroom', maze: 'bg_care_lawn' }[n] || 'bg_garden', music: { maze: 'spring', hide: 'cl_soldiers', bubbles: 'cl_gymnopedie', wool: 'cl_foreign' }[n], voice: ['care_p_done', ...{ maze: ['care_z_berry', 'care_z_wool', 'care_z_hat', 'care_z_duck', 'care_z_pal', 'care_z_end', 'care_z_yes'], hide: ['care_p_hide', 'care_p_again', 'care_p_found'], bubbles: ['care_m_stars', 'care_m_same', 'care_m_order', ...[1, 2, 3, 4, 5].flatMap(n => ['care_m_find' + n, 'care_m_is' + n, 'care_n' + n])], wool: ['care_k_start', 'care_k_next', 'care_k_done', 'care_k_all'] }[n]], async run(S) {
+  for (const n of GAMES) SCENES['care_' + n] = { bg: { wool: 'bg_care_playroom', maze: 'bg_care_lawn', hide: 'bg_care_garden' }[n] || 'bg_garden', music: { maze: 'spring', hide: 'cl_soldiers', bubbles: 'cl_gymnopedie', wool: 'cl_foreign' }[n], voice: ['care_p_done', ...{ maze: ['care_z_berry', 'care_z_wool', 'care_z_hat', 'care_z_duck', 'care_z_pal', 'care_z_end', 'care_z_yes'], hide: ['care_c_start', 'care_c_two', 'care_c_no', 'care_c_all', 'care_p_found', ...['bath', 'bed', 'dress', 'eat', 'stairs', 'book', 'wool', 'hide', 'maze'].map(n => 'care_c_' + n)], bubbles: ['care_m_stars', 'care_m_same', 'care_m_order', ...[1, 2, 3, 4, 5].flatMap(n => ['care_m_find' + n, 'care_m_is' + n, 'care_n' + n])], wool: ['care_k_start', 'care_k_next', 'care_k_done', 'care_k_all'] }[n]], async run(S) {
     await begin(S); await PLAY[n](S); today().played.add(n); Sound.sfx('success'); await S.say('care_p_done'); return go2(S, 'play');
   } };
   // A maze: every room is joined to the others by one way only. near: the rooms beside each room with no hedge between them; to: how many rooms it is from there to the goal
@@ -273,15 +279,8 @@ const Care = (() => {
         if (n < ROUNDS.length - 1) { await Promise.all([S.to(field, { a: 0 }, .35), S.to(a, { alpha: 0 }, .3), prize.gone ? 0 : S.to(prize, { a: 0 }, .3)]); S.drop(field, shine, legs); if (!prize.gone) S.drop(prize); }
       }
     },
-    // the friend hides behind a bush, and only the ears show
-    async hide(S) {
-      const X = i => 400 + (i - 1) * (View.wide ? 390 : 268), bush = [0, 1, 2].map(i => S.prop('care_bush', X(i), 700, { z: 3, s: View.wide ? .98 : .66, i })), low = () => View.wide ? 700 : 690, a = dressed(S, 0, 0, .5, { z: 2, noTail: true }); S.place = () => bush.forEach((b, i) => { b.x = X(i); b.y = low(); b.s = View.wide ? .98 : .66; }); S.place(); let was = -1; const up = () => View.wide ? .42 : .3; a.idles = false;
-      for (let n = 0; n < 3; n++) {
-        let i = Math.random() * 3 | 0; if (i === was) i = (i + 1) % 3; was = i; const b = bush[i]; a.pose({ x: b.x + 20, y: low() + 40, s: up(), alpha: 1 }); a.setRest({ mood: 'happy' }); S.to(a, { y: low() - (View.wide ? 34 : 20) }, .5); const peep = S.every(3, () => { a.hop(20); Sound.sfx(a.id + '_giggle', { vol: .4, pan: (a.x - 400) / 500, gap: .5 }); b.wobble(.25); }); S.ask(n ? 'care_p_again' : 'care_p_hide');
-        for (;;) { const p = S.tapOn(bush, { hint: b }); b.glowTo = 0; const q = await p; if (q === b) break; q.wobble(.8); Sound.sfx('fluff'); S.burst('fx_petal', q.x, q.y - 140, 8, { s: .8 }); }
-        peep.stop(); S.line = null; Sound.sfx('hop'); b.wobble(1); S.layer(a, 5); await S.arc(a, a.x, low() + 30, .5, 150, { s: View.wide ? .5 : .42 }); S.react(a, 'happy'); S.stars(a.x, a.y - 250, 14); await S.say('care_p_found'); await S.wait(.3); if (n < 2) { await S.to(a, { s: up(), y: low() }, .3); S.layer(a, 2); a.alpha = 0; }
-      }
-    },
+    // Hide and seek in the home and the garden. The narrator says where somebody hides, with a word such as in, under or behind, and the child walks the friend there. One hides first, and then two, twice. Every time other friends and other places.
+    async hide(S) { await rooms(S, seek); },
     // Matching numbers. A card shows a number and as many stars; the child pops the bubble with the same number. Then the card shows the stars alone, and at last the bubbles are popped in order, from one to five.
     // A bubble with another number only wobbles and is told by its name. All numbers have one colour, so that the number itself has to be looked at.
     async bubbles(S) {
@@ -359,6 +358,41 @@ const Care = (() => {
     const part = (path, paint) => { p.save(); p.clip(path); paint(); p.restore(); p.strokeStyle = 'rgba(60,24,8,.45)'; p.lineWidth = 3; p.stroke(path); }; const tail = new Path2D('M250 96L316 84C330 150 334 214 330 268L262 274C264 214 260 150 250 96Z'), neck = new Path2D('M86 34C126 76 294 76 334 34C353 54 351 92 329 106C277 134 143 134 91 106C69 92 67 54 86 34Z');
     p.lineCap = 'round'; for (let i = 0; i < 9; i++) { p.strokeStyle = WOOL[wools[5 % wools.length]].c; p.lineWidth = 5; p.beginPath(); p.moveTo(266 + i * 7.4, 268); p.quadraticCurveTo(266 + i * 7.4 + (i % 2 ? 3 : -3), 280, 266 + i * 7.4, 291); p.stroke(); }
     part(tail, () => { for (let i = 0; i < 6; i++) stitches(p, wools[i % wools.length], 244, 82 + i * 33, 338, 82 + i * 33 + 33); }); part(neck, () => { for (let i = 0; i < 9; i++) stitches(p, wools[i % wools.length], 42 + i * 37.500, 28, 42 + i * 37.500 + 37.500, 132); }); }); } };
+
+  // ---- where a friend can hide. Lengths are in units of the home, from the middle of the thing. line: the head looks out above it; from: only the paws show below it; front: the friend is in the thing, and not behind it; foot: where the feet stand; box: nothing shows outside it
+  const HIDE = {
+    bath: { word: 'in', line: -19, front: 1, easy: 1 }, bed: { word: 'in', line: -15, front: 1, easy: 1 }, dress: { word: 'in', front: 1, foot: 64, box: [-42, 31, 39, 64] },
+    eat: { word: 'under', front: 1, foot: 70, box: [-76, 37, 76, 74] }, stairs: { word: 'under', foot: 54, s: .2, dx: 20, box: [-42, -64, 42, 54] },
+    book: { word: 'behind', dx: 30, s: .2, foot: 69, box: [-60, -140, 64, 69] }, wool: { word: 'behind', bare: 1, line: -22, foot: 45, easy: 1 }, hide: { word: 'behind', line: -44, foot: 60, easy: 1 }, maze: { word: 'behind', line: -70, foot: 95 },
+  }, PEEP = [96, 110, 122], NOOK = 'M-42 54V22L42 -64V54Z';
+  const flutter = (g, c, t) => { const w = .35 + .65 * Math.abs(Math.sin(t * 5)); for (const m of [-1, 1]) { g.save(); g.scale(m * w, 1); g.fillStyle = c; g.beginPath(); g.ellipse(14, -9, 15, 11, -.5, 0, TAU); g.ellipse(11, 9, 10, 8, .5, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(16, -10, 4, 0, TAU); g.fill(); g.restore(); } g.strokeStyle = '#5a3a24'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -9); g.lineTo(0, 11); g.stroke(); };
+  async function seek(S, { a, H, W, list, thing }) {
+    const d = today(), pals = mix(FRIENDS.filter(i => i !== d.id)), all = Object.keys(HIDE), easy = pick(all.filter(n => HIDE[n].easy)), rest = mix(all.filter(n => n !== easy)), two = () => { const p = rest.pop(), i = rest.findIndex(n => HIDE[n].word !== HIDE[p].word); return [p, ...rest.splice(i, 1)]; }, ROUNDS = [[easy], two(), two()];
+    const pose = (b, n) => { const q = thing(n), h = HIDE[n], k = H.k; b.s = (h.s || .27) * k / CAST[b.id].size; b.x = q.x + (h.dx || 0) * k; b.y0 = q.y + (h.line !== undefined ? h.line + PEEP[b.deep] : h.foot) * k; b.y = b.y0; };
+    const butterfly = (x, y) => { const c = pick(['#f3a24a', '#7fb0e0', '#e58fb0']), b = S.add(new Prop(null, x, y, { z: 30, a: 0, w: 1, h: 1, shade: 0, paint: (g, q) => flutter(g, c, q.t) })); S.to(b, { a: 1 }, .3); S.to(b, { x: x + rand(-50, 50), y: y - 120 * H.k }, 1.9, Ease.soft).then(() => S.to(b, { a: 0 }, .5)).then(() => S.drop(b)); };
+    let out = []; const place = S.place; S.place = () => { place(); for (const b of out) if (b.at) pose(b, b.at); else if (b.spot) { const [x, y] = b.spot(); b.x = x; b.y = y; b.s = .27 * H.k; } };
+    await S.wait(.4); S.react(a, 'happy'); await S.say('care_c_start');
+    for (const [r, spots] of ROUNDS.entries()) {
+      for (const n of spots) {
+        const b = S.actor(pals.pop(), 0, 0, .27, { z: thing(n).z + (HIDE[n].front ? .05 : -.05), noShadow: true, idles: false, noTail: !!HIDE[n].bare, at: n, deep: r, alpha: 0 }), h = HIDE[n]; b.outfit = { ...wearOf(b.id) }; b.extra = DRESS; if (b.outfit.hat) delete b.outfit.hat; b.setRest({ mood: 'happy' }); pose(b, n); out.push(b);
+        b.draw = function (g) { if (!this.at) return Actor.prototype.draw.call(this, g); const q = thing(n), k = H.k; g.save(); g.beginPath(); const [u0, v0, u1, v1] = h.box || [-110, -260, 110, h.front ? h.line : h.foot]; if (n === 'stairs') { const p = new Path2D(); p.addPath(new Path2D(NOOK), new DOMMatrix([k, 0, 0, k, q.x, q.y])); g.clip(p); } else { g.rect(q.x + u0 * k, q.y + v0 * k, (u1 - u0) * k, (v1 - v0) * k); g.clip(); } Actor.prototype.draw.call(this, g); g.restore(); };
+        S.to(b, { alpha: 1 }, .5);
+      }
+      if (r) await S.say('care_c_two'); let left = out.filter(b => b.at), no = 0;
+      // now and then one of them moves a little
+      const stir = S.every(3.4, () => { const b = pick(left); if (!b || S.w && !S.w.home) return; S.to(b, { y: b.y0 - 7 * H.k }, .35, Ease.soft).then(() => S.to(b, { y: b.y0 }, .45, Ease.soft)); if (!r || no) S.noise(b, 'giggle', .35); });
+      S.ask('care_c_' + left[0].at);
+      while (left.length) {
+        const aim = left[0], p = S.tapOn(list, { hint: thing(aim.at) }); S.w.home = true; thing(aim.at).glowTo = no > 1 ? .55 : 0; S.idle = no > 1 ? 0 : -7; const q = await p; W.goal = null; W.finger = null; const b = left.find(b => b.at === q.n);      // the words come first: the golden edge only helps after two other places
+        if (!b) { no++; Sound.sfx('fluff', { vol: .5 }); q.squish(2); if (['bath', 'teeth', 'bubbles'].includes(q.n)) for (let i = 0; i < 6; i++) S.puff('fx_bubble', q.x + rand(-40, 40) * H.k, q.y - 30 * H.k, { vy: rand(-70, -35), vx: rand(-14, 14), life: rand(1.4, 2.2), s: rand(.25, .55), rise: .25, fade: .6 }); else { butterfly(q.x, q.y - 40 * H.k); if (q.n === 'hide' || q.n === 'maze') S.burst('fx_petal', q.x, q.y - 40 * H.k, 7, { s: .7 }); } a.look(q.x, q.y - 200); await S.say('care_c_no'); if (S.w === null) S.ask('care_c_' + aim.at); continue; }
+        no = 0; S.line = null; left = left.filter(o => o !== b); const n = b.at, side = a.x > q.x ? -1 : 1; b.spot = () => { const t = thing(n); return [t.x + side * 34 * H.k, t.it.at[0] === 'out' ? t.y + (t.it.h / 2 + 10) * H.k : H.y + (t.it.at[0] === 'up' ? 394 : 716) * H.k]; }; const [x, y] = b.spot();
+        b.at = null; b.noShadow = b.noTail = false; S.layer(b, q.z + 1.2); Sound.sfx('hop'); S.react(b, 'happy', { sure: true }); S.react(a, 'happy', { quiet: true }); await S.arc(b, x, y, .6, 50 * H.k, { s: .27 * H.k }); S.stars(x, y - 120 * H.k, 10); S.hearts(x, y - 190 * H.k, 3); await S.say('care_p_found');
+        if (left.length) S.ask('care_c_' + left[0].at);
+      }
+      stir.stop(); await S.wait(.3); if (r < 2) { await Promise.all(out.map(b => S.to(b, { alpha: 0 }, .5))); S.drop(...out); out = []; }
+    }
+    for (const b of out) b.act('clap', { sec: 1.6 }); await S.say('care_c_all'); d.at = 'hide'; S.place = place;
+  }
 
   // ================================================================ good night
   SCENES.care_bed = { bg: 'bg_care_bedroom', music: 'cl_berceuse', get voice() { return ['care_n_quilt', 'care_n_story', 'care_n_stroke', 'care_n_lamp', 'care_n_done', ...pages(today().id)]; }, async run(S) {
