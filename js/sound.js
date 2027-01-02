@@ -62,19 +62,19 @@ const Sound = (() => {
   function duck(d) { if (!ctx) return; const t = ctx.currentTime; gDuck.gain.cancelScheduledValues(t); gDuck.gain.setTargetAtTime(d ? .34 : 1, t + (d ? 0 : .8), d ? .14 : .8); }
 
   // ---- narrator: one line at a time; a new line fades the old one out
-  function hush() { if (!talk) return; const me = talk; talk = null; if (me.node) { const t = ctx.currentTime; me.g.gain.setValueAtTime(1, t); me.g.gain.linearRampToValueAtTime(0, t + .09); try { me.node.stop(t + .1); } catch (e) { /* ended */ } } if (me.spoken) speechSynthesis.cancel(); me.end(); }
+  function hush() { if (!talk) return; const me = talk; talk = null; if (me.node) { const t = ctx.currentTime; me.g.gain.setValueAtTime(1, t); me.g.gain.linearRampToValueAtTime(0, t + .09); for (const n of me.nodes || [me.node]) try { n.stop(t + .1); } catch (e) { /* ended */ } } if (me.spoken) speechSynthesis.cancel(); me.end(); }
   // pause: so many seconds of quiet after the sentence before, if that one has only just come to its end
   let ended = -1e6;
   function say(id, pause = 0) {
     hush(); return new Promise(ok => {
       const me = talk = { id, over: false, node: null }; let safety = 0;
       me.end = () => { if (me.over) return; me.over = true; clearTimeout(safety); if (talk === me) { talk = null; duck(false); ended = performance.now(); } if (api.onLine) api.onLine(talk ? talk.id : null); ok(); };
-      const rest = pause * 1000 - (performance.now() - ended); if (ctx && on.voice) load('voice/' + id + '.mp3').catch(() => {}); if (rest > 20) safety = setTimeout(go, rest); else go();
+      const rest = pause * 1000 - (performance.now() - ended); const parts = (window.JOINED || {})[id] || [[id, 0]], all = () => Promise.all(parts.map(([n]) => load('voice/' + n + '.mp3'))); if (ctx && on.voice) all().catch(() => {}); if (rest > 20) safety = setTimeout(go, rest); else go();
       function go() {
         if (me.over) return; if (api.onLine) api.onLine(id); me.at = performance.now(); const sec = (window.VOICE_TIME || {})[id] || 2;
         if (!ctx || !on.voice) { safety = setTimeout(me.end, Math.min(api.reading && api.reading() ? 4 : 1.6, sec) * 1000); return; }      // time to read the subtitle
-        load('voice/' + id + '.mp3').then(b => {
-          if (me.over) return; me.g = ctx.createGain(); me.g.connect(gVoice); me.node = ctx.createBufferSource(); me.node.buffer = b; me.node.connect(me.g); me.node.onended = me.end; me.node.start(); me.at = performance.now(); duck(true); safety = setTimeout(me.end, (b.duration + 1.5) * 1000); trim('voice/', 26);
+        all().then(list => {
+          if (me.over) return; const t0 = ctx.currentTime, b = { duration: parts[parts.length - 1][1] + list[list.length - 1].duration }; me.g = ctx.createGain(); me.g.connect(gVoice); me.nodes = list.map((b, i) => { const n = ctx.createBufferSource(); n.buffer = b; n.connect(me.g); n.start(t0 + parts[i][1]); return n; }); me.node = me.nodes[list.length - 1]; me.node.onended = me.end; me.at = performance.now(); duck(true); safety = setTimeout(me.end, (b.duration + 1.5) * 1000); trim('voice/', 26);
         }, () => { if (!me.over) spoken(me); });
       }
     });

@@ -1,6 +1,7 @@
 // The version of the game. Raise it by 0.1 with every update of the page. The title screen and the grown-ups' corner read it from here. The small script at the end of index.html names the same number.
-window.GAME_VERSION = '3.1';
+window.GAME_VERSION = '3.2';
 window.GAME_NEWS = [
+  { v: '3.2', text: 'Walk your friend round the home and garden: tap a place, and off they go. And the scarves have new colours and a new pattern every time.' },
   { v: '3.1', text: 'Knit striped scarves for three friends: look at the pattern and roll in the wool that comes next. The narrator names the stripes one by one, and each of them rises when its colour is spoken. The grown-ups’ corner has a new page about patterns that repeat.' },
   { v: '3.0', text: 'A calmer game. The friends, the chimes and the kitchen are softer than the narrator, and their sounds do not crowd together any more. The kitchen clock ticks once a second and glows softly. Stars float instead of bursting, friends and things move more slowly, and the camera no longer flashes. There are five hedge mazes instead of three, each with a few more paths, and a sun hat and a yellow duck to find. The bubble game is now about numbers: match the number, count the stars, and pop from one to five.' },
   { v: '2.9', text: 'Eight more classical pieces, from the 19th and early 20th centuries: a waltz by Brahms at the menu, The Swan at bath time, a march of tin soldiers for packing the lunchbox, and more in the second game. A tune that was left for a short while goes on from where it was. The home behind the garden is now a London house of red brick, the garden has a brick wall, and faint London rooftops stand in the windows. The grown-ups’ corner lists every classical piece with its composer and sources.' },
