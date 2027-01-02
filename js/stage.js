@@ -46,8 +46,8 @@ const EASY = {
 // Anything that stands on the stage: a picture, or a small painting made by code.
 class Prop {
   constructor(pic, x, y, p) { Object.assign(this, { pic, x, y, s: 1, sx: 1, sy: 1, r: 0, a: 1, z: 0, glow: 0, glowTo: 0, bob: 0, wob: 0, squash: 0, sqV: 0, t: Math.random() * 9, pad: 0, paint: null, over: null }, p); }
-  get art() { return ART[this.pic]; }
-  box() { const a = this.art, w = this.w || (a ? a.w : 160), h = this.h || (a ? a.h : 160), ax = this.w ? w / 2 : a ? a.ax : 80, ay = this.w ? h / 2 : a ? a.ay : 80, s = this.s; return { x0: this.x - ax * s, y0: this.y - ay * s, x1: this.x + (w - ax) * s, y1: this.y + (h - ay) * s }; }
+  get art() { return ART[this.wear || this.pic]; }
+  box() { const a = this.art, w = this.w || (a ? a.w : 160), h = this.h || (a ? a.h : 160), left = this.w ? w / 2 : a ? a.ax : 80, ax = this.sx < 0 ? w - left : left, ay = this.w ? h / 2 : a ? a.ay : 80, s = this.s; return { x0: this.x - ax * s, y0: this.y - ay * s, x1: this.x + (w - ax) * s, y1: this.y + (h - ay) * s }; }
   mid() { const b = this.box(); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; }
   // how far a finger is from the thing: up to 1 on the thing itself, a little more beside it, and Infinity when it is out of reach
   far(x, y, more = 0) {

@@ -1,6 +1,7 @@
 // The version of the game. Raise it by 0.1 with every update of the page. The title screen, the grown-ups' corner and the download read it from here.
-window.GAME_VERSION = '2.6';
+window.GAME_VERSION = '2.7';
 window.GAME_NEWS = [
+  { v: '2.7', text: 'The kettle stays the right way up and pours from its spout. Before, it was turned upside down. Jugs pour from their lips too, glasses and bowls over the edge, and bottles and jars are opened first: the lid hops off and waits beside the pan.' },
   { v: '2.6', text: 'The narrator has a higher and brighter voice, which sounds more cheerful. Every line is recorded again, with the same words.' },
   { v: '2.5', text: 'The child can go back and choose again. An arrow beside the house leads to the last choice, and a small picture on it shows what waits there: the friends, the dreams, the picture menu or the lunchboxes. Side dishes can be taken out of the lunchbox again too. When there is food in the basket already, the game asks first.' },
   { v: '2.4', text: 'Danish open sandwiches are on the menu: three on dark rye bread, and a fourth that the child tops. The friends have two new places to eat, an English cottage garden for afternoon tea and scones and a Danish harbour for the open sandwiches. Each place has its own music: Greensleeves, and The Fog is Lifting by Carl Nielsen. In every dish with toppings, one that is dropped on another now slides to a free place beside it.' },
