@@ -1,9 +1,10 @@
 // Sound: the narrator, the music and the effects, all through Web Audio so that each has its own volume on an iPad.
 const Sound = (() => {
   const LOOP = { morning: 38.4, twinkle: 360 / 7, spring: 52.8, lullaby: 720 / 19, plum: 540 / 11,                 // exact length of each tune in seconds
-    asia_japan: 62.4773, asia_taiwan: 60.0907, asia_singapore: 60.0843, asia_china: 64.7164, asia_palace: 69.3529, asia_korea: 58.9184, asia_vietnam: 63.6323, asia_thailand: 66.3275, asia_india: 49.6176, folk_italy: 63.6323, folk_greece: 64.75, folk_france: 65.9193, folk_spain: 63.5681, folk_poland: 66.4079, folk_britain: 66.4079, folk_jamaica: 65.534, folk_mexico: 64.905, folk_usa: 62.54, folk_canada: 58.0133, folk_denmark: 62.6248, folk_england: 67.2933 };
+    asia_japan: 62.4773, asia_taiwan: 60.0907, asia_singapore: 60.0843, asia_china: 64.7164, asia_palace: 69.3529, asia_korea: 58.9184, asia_vietnam: 63.6323, asia_thailand: 66.3275, asia_india: 49.6176, folk_italy: 63.6323, folk_greece: 64.75, folk_france: 65.9193, folk_spain: 63.5681, folk_poland: 66.4079, folk_britain: 66.4079, folk_jamaica: 65.534, folk_mexico: 64.905, folk_usa: 62.54, folk_canada: 58.0133, folk_denmark: 62.6248, folk_england: 67.2933,
+    cl_swan: 72.107, cl_gymnopedie: 67.5529, cl_berceuse: 61.905, cl_minuet: 67.5312, cl_waltz: 62.9148, cl_flaxen: 64.8011, cl_soldiers: 57.6207, cl_foreign: 69.7578 };
   const on = { music: true, voice: true, sfx: true }, buf = new Map(), wait = new Map(), loops = new Map(), last = new Map();
-  let ctx = null, all, gMusic, gDuck, gVoice, gSfx, tune = null, want = null, talk = null, timer = 0, asleep = false;
+  let ctx = null, all, gMusic, gDuck, gVoice, gSfx, tune = null, want = null, talk = null, timer = 0, asleep = false; const left = new Map();      // where each tune was when it was left
   const file = n => 'audio/' + n;
   const sfxFile = n => n.endsWith('_loop') ? 'loops/' + n + '.wav' : 'sfx/' + n + '.mp3';
 
@@ -49,14 +50,14 @@ const Sound = (() => {
   // keep only what is needed in memory: decoded sound is large
   function trim(kind, keep) { const k = [...buf.keys()].filter(n => n.startsWith(kind)); while (k.length > keep) buf.delete(k.shift()); }
 
-  // ---- music: two copies overlap at the loop point, so that the last notes ring on
+  // ---- music: two copies overlap at the loop point, so that the last notes ring on. A tune that comes back within two and a half minutes goes on from where it was
   function music(name) {
     want = name; if (!ctx || (tune && tune.name === name)) return; const t = ctx.currentTime, old = tune;
-    if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 1.1); setTimeout(() => old.nodes.forEach(n => { try { n.stop(); } catch (e) { /* ended */ } }), 1300); }
+    if (old) { if (old.b) left.set(old.name, { at: LOOP[old.name] - (old.next - t) % LOOP[old.name], t }); old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 1.1); setTimeout(() => old.nodes.forEach(n => { try { n.stop(); } catch (e) { /* ended */ } }), 1300); }
     tune = null; if (!name) return; const me = tune = { name, g: ctx.createGain(), nodes: [], next: 0, b: null }; me.g.gain.value = 0; me.g.connect(gDuck);
-    load('music/' + name + '.mp3').then(b => { if (tune !== me) return; me.b = b; me.next = ctx.currentTime + .06; me.g.gain.setValueAtTime(0, ctx.currentTime); me.g.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.2); pump(); trim('music/', 2); }).catch(() => {});
+    load('music/' + name + '.mp3').then(b => { if (tune !== me) return; me.b = b; me.next = ctx.currentTime + .06; const l = left.get(name); me.from = l && me.next - l.t < 150 && l.at < LOOP[name] - 8 ? l.at : 0; me.g.gain.setValueAtTime(0, ctx.currentTime); me.g.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.2); pump(); trim('music/', 2); }).catch(() => {});
   }
-  function pump() { if (!tune || !tune.b) return; while (tune.next < ctx.currentTime + 5) { const n = ctx.createBufferSource(); n.buffer = tune.b; n.connect(tune.g); n.start(Math.max(tune.next, ctx.currentTime)); tune.nodes.push(n); if (tune.nodes.length > 3) tune.nodes.shift(); tune.next += LOOP[tune.name]; } }
+  function pump() { if (!tune || !tune.b) return; while (tune.next < ctx.currentTime + 5) { const n = ctx.createBufferSource(); n.buffer = tune.b; n.connect(tune.g); n.start(Math.max(tune.next, ctx.currentTime), tune.from); tune.nodes.push(n); if (tune.nodes.length > 3) tune.nodes.shift(); tune.next += LOOP[tune.name] - tune.from; tune.from = 0; } }
   function duck(d) { if (!ctx) return; const t = ctx.currentTime; gDuck.gain.cancelScheduledValues(t); gDuck.gain.setTargetAtTime(d ? .34 : 1, t, d ? .09 : .45); }
 
   // ---- narrator: one line at a time; a new line fades the old one out

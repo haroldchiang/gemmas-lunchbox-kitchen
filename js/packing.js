@@ -72,7 +72,7 @@ async function fillFlask(S, soup, X, pal) {
 }
 
 // ================================================================ packing the rice balls
-SCENES.pack = { bg: 'bg_kitchen', music: 'spring', voice: ['box', 'back_box', 'pack', 'one', 'two', 'three', 'four', 'close', 'packed', 'lovely'], async run(S) {
+SCENES.pack = { bg: 'bg_kitchen', music: ['spring', 'cl_soldiers'], voice: ['box', 'back_box', 'pack', 'one', 'two', 'three', 'four', 'close', 'packed', 'lovely'], async run(S) {
   const f = Game.filling, rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true }); sides(S, rumi, pal);
   const box = await openBox(S, rumi, pal, 'pack', { n: 0, over: boxOver(f) }); if (!box) return 'boxes';
   // four rice balls in a little pile, and one slides into each place
@@ -85,7 +85,7 @@ SCENES.pack = { bg: 'bg_kitchen', music: 'spring', voice: ['box', 'back_box', 'p
 } };
 
 // ================================================================ packing any other dish
-SCENES.lunch = { get bg() { return Dishes.card.kitchen; }, get counter() { return Dishes.card.counter; }, music: 'spring', voice: ['box', 'back_box', 'pack_dish', 'flask', 'flask_lid', 'close', 'packed_dish'], async run(S) {
+SCENES.lunch = { get bg() { return Dishes.card.kitchen; }, get counter() { return Dishes.card.counter; }, music: ['spring', 'cl_soldiers'], voice: ['box', 'back_box', 'pack_dish', 'flask', 'flask_lid', 'close', 'packed_dish'], async run(S) {
   const card = Dishes.card, soup = SOUP[card.id], rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true }); sides(S, rumi, pal);
   const box = await openBox(S, rumi, pal, 'lunch', { food: 0, over: boxFood(card) }); if (!box) return 'boxes';
   const X = besideBox(), q = Boxes.slots(box.look), flask = soup ? await fillFlask(S, soup, X, pal) : null;

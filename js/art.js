@@ -37,9 +37,16 @@ function sprite(g, owner, sign, k, b, paint) {
 // an empty canvas of this size, the old one if it fits
 function blank(f, w, h) { const c = f.c || (f.c = document.createElement('canvas')); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const p = c.getContext('2d'); p.setTransform(1, 0, 0, 1, 0, 0); p.globalAlpha = 1; p.clearRect(0, 0, w, h); return p; }
 
+// After an update a browser may still hold recipes and joined pictures of the version before, for some minutes. So in the first quarter of an hour with a new version it asks the server whether its copy is still the newest.
+const fresh = (() => {
+  const KEY = 'lunchbox-kitchen-version'; let since = 0;
+  try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (o.v === GAME_VERSION) since = +o.since || 0; else { since = Date.now(); localStorage.setItem(KEY, JSON.stringify({ v: GAME_VERSION, since })); } } catch (e) { /* private browsing */ }
+  const ask = (url, how) => fetch(url, how).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r; });
+  return url => Date.now() - since < 9e5 ? ask(url, { cache: 'no-cache' }).catch(() => ask(url)) : ask(url);
+})();
 // Some families of small pictures lie together in one file: art/<family>.json holds them by name. ART_PACK says which picture is in which file.
 const packs = new Map();
-function packed(file) { if (!packs.has(file)) { const p = fetch('art/' + file + '.json').then(r => { if (!r.ok) throw new Error(file + ' ' + r.status); return r.json(); }); packs.set(file, p); p.catch(() => packs.delete(file)); } return packs.get(file); }
+function packed(file) { if (!packs.has(file)) { const p = fresh('art/' + file + '.json').then(r => r.json()); packs.set(file, p); p.catch(() => packs.delete(file)); setTimeout(() => packs.delete(file), 3e4); } return packs.get(file); }      // the joined file is forgotten once its pictures are out
 function loadPicture(name, m, base = 'art/') {
   return new Promise((done) => {
     const img = new Image(); img.decoding = 'async';

@@ -105,7 +105,7 @@ const Boxes = (() => {
 })();
 
 // ================================================================ make your own lunchbox
-SCENES.boxes = { bg: 'bg_kitchen', music: 'plum', voice: ['bx_hello', 'bx_shape', 'bx_colour', 'bx_pattern', 'bx_charms'], async run(S) {
+SCENES.boxes = { bg: 'bg_kitchen', music: ['plum', 'cl_minuet'], voice: ['bx_hello', 'bx_shape', 'bx_colour', 'bx_pattern', 'bx_charms'], async run(S) {
   const B = Boxes, look = B.clean(Game.box), rumi = S.actor('rumi', 0, 0, .74, { z: 1, counter: true }), pal = S.actor(Game.friend, 0, 0, .74, { z: 1, counter: true }); sides(S, rumi, pal);
   // the arrow at the top of the screen: one step back, like the arrow on the tray, and from the first step to where the child came from. The steps that are done stay done
   const away = () => { const to = Game.after; Game.after = null; Game.made = false; if (to) Back.to(to); else Back.dreams(); }; UI.back(Game.after ? 'box' : 'dream', away);

@@ -1,6 +1,7 @@
-// The version of the game. Raise it by 0.1 with every update of the page. The title screen, the grown-ups' corner and the download read it from here.
-window.GAME_VERSION = '2.8';
+// The version of the game. Raise it by 0.1 with every update of the page. The title screen and the grown-ups' corner read it from here. The small script at the end of index.html names the same number.
+window.GAME_VERSION = '2.9';
 window.GAME_NEWS = [
+  { v: '2.9', text: 'Eight more classical pieces, from the 19th and early 20th centuries: a waltz by Brahms at the menu, The Swan at bath time, a march of tin soldiers for packing the lunchbox, and more in the second game. A tune that was left for a short while goes on from where it was. The home behind the garden is now a London house of red brick, the garden has a brick wall, and faint London rooftops stand in the windows. The grown-ups’ corner lists every classical piece with its composer and sources.' },
   { v: '2.8', text: 'A day with a friend: the green button on the title screen leads to a second game. The child looks after one of the eight friends at home, with a bath, something to eat, clean teeth, dressing up, four games with a hedge maze among them, and a bedtime story about the friend. The houses beyond the garden fence now look like those of a London street.' },
   { v: '2.7', text: 'The kettle stays the right way up and pours from its spout. Before, it was turned upside down. Jugs pour from their lips too, glasses and bowls over the edge, and bottles and jars are opened first: the lid hops off and waits beside the pan.' },
   { v: '2.6', text: 'The narrator has a higher and brighter voice, which sounds more cheerful. Every line is recorded again, with the same words.' },

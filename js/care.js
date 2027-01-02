@@ -24,7 +24,7 @@ const Care = (() => {
   const load = () => need([...MINE, ...EXTRA]);
   const friendParts = id => Object.keys(FRIEND_META).filter(n => n.startsWith(id + '_'));
   const only = keep => { for (const id of FRIENDS) if (!keep.includes(id)) for (const n of friendParts(id)) delete ART[n]; };            // so that the iPad never holds more than it must
-  const free = () => { for (const n of Object.keys(CARE_META)) { delete ART[n]; delete loading[n]; } packs.delete('care'); day = null; };
+  const free = () => { for (const n of Object.keys(CARE_META)) { delete ART[n]; delete loading[n]; } day = null; };
 
   // ---- what a friend carries: clothes, mud, soap and drops. cast.js calls these three while it draws the friend
   const put = (g, n, x, y, s) => { if (ART[n]) ART[n].draw(g, x, y, s); };
@@ -72,7 +72,7 @@ const Care = (() => {
   } };
 
   // ================================================================ at home
-  SCENES.care_home = { bg: 'bg_care_playroom', music: 'twinkle', get voice() { return ['care_mud_' + today().id, ...JOBS.map(j => 'care_w_' + j)]; }, async run(S) {
+  SCENES.care_home = { bg: 'bg_care_playroom', music: 'cl_flaxen', get voice() { return ['care_mud_' + today().id, ...JOBS.map(j => 'care_w_' + j)]; }, async run(S) {
     const d = today(), first = !d.told; await Promise.all([load(), Friends.load([d.id]), need(['side_strawberries'])]); only([d.id]); UI.back('friend', () => Back.to('care_pick'));
     const want = d.order.find(j => !d.done.has(j)) || 'bed', a = dressed(S, 400, 744, .62, { z: 4 }), muddy = d.mud.length > 0, list = JOBS.map(job => S.add(new Prop(null, 0, 0, { z: 8, s: 0, w: 168, h: 168, job, shade: 0, bob: job === want ? 5 : 0, paint(g, q) { sprite(g, q, job, fine(q), [-100, -100, 110, 116], p => disc(p, job)); if (d.done.has(job)) star(g, 56, 54, .72); } })));
     const wish = S.add(new Prop(null, 0, 0, { z: 7, s: 0, w: 1, h: 1, shade: 0, paint(g, q) { sprite(g, q, want, fine(q), [-116, -94, 124, 134], p => { bubble(p, 0); const [n, , x] = FACE[want]; fits(p, n, 128, 104); }); } })), book = S.add(new Prop(null, 0, 0, { z: 9, s: 0, w: 150, h: 120, shade: 0, paint(g, q) { sprite(g, q, 'book', fine(q), [-100, -76, 108, 90], bookOf); } }));
@@ -86,7 +86,7 @@ const Care = (() => {
   function bookOf(g) { bookPaint(g); g.fillStyle = '#fff6e2'; g.fillRect(-70, -40, 62, 78); g.fillRect(8, -40, 62, 78); [['plum', -40, -2], ['boba', 40, -2]].forEach(([, x, y], i) => { ART[i ? 'fx_heart' : 'fx_star'].draw(g, x, y, 1.1); }); }
 
   // ================================================================ the bath
-  SCENES.care_bath = { bg: 'bg_care_bathroom', music: 'spring', voice: ['care_b_tap', 'care_b_warm', 'care_b_soap', 'care_b_scrub', 'care_b_rinse', 'care_b_dry', 'care_b_done'], async run(S) {
+  SCENES.care_bath = { bg: 'bg_care_bathroom', music: 'cl_swan', voice: ['care_b_tap', 'care_b_warm', 'care_b_soap', 'care_b_scrub', 'care_b_rinse', 'care_b_dry', 'care_b_done'], async run(S) {
     await begin(S); const d = today(), Y = 452, a = dressed(S, 150, 640, .7, { z: .4, counter: true, noTail: true }), rumi = S.actor('rumi', 0, 0, .7, { z: .4, counter: true, noTail: true }), tub = { s: 1, level: 0, warm: 0 }; a.outfit = {}; if (!d.mud.length) d.mud = a.mud = [{ x: -60, y: 70, r: 1, s: .5, a: 1 }, { x: 96, y: -30, r: 2, s: .5, a: 1 }];
     const back = S.prop('care_tub_back', 400, Y, { z: .5, shade: 0 }), front = S.prop('care_tub', 400, Y, { z: 5, shade: 0 });
     const water = S.add(new Prop(null, 400, Y, { z: .6, w: 1, h: 1, shade: 0, paint(g) { if (tub.level < .02) return; const k = .78 + .2 * tub.level; g.globalAlpha *= Math.min(1, tub.level * 3); g.fillStyle = '#a5dcea'; g.beginPath(); g.ellipse(0, 10 - tub.level * 8, 436 * k, 74 * k, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 4; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(Math.sin(S.t + i * 2) * 30, 8, (300 - i * 90) * k, (48 - i * 14) * k, 0, .3 + i, 2 + i); g.stroke(); } } }));
@@ -149,7 +149,7 @@ const Care = (() => {
       const f = Math.max(1, (View.vw + 4) / 1760, (454 - View.T) / 740, (View.B - 446) / 580), X = x => 400 + (x - 880) * f, Y = y => 450 + (y - 740) * f; g.save(); g.beginPath(); for (const [x, y, w, h] of [[654, 220, 218, 158], [888, 220, 218, 158], [654, 394, 218, 142], [888, 394, 218, 142]]) g.rect(X(x), Y(y), w * f, h * f); g.clip(); g.fillStyle = kind === 'rain' ? 'rgba(92,116,140,.5)' : 'rgba(226,236,246,.62)'; g.fillRect(X(650), Y(216), 460 * f, 330 * f); g.strokeStyle = 'rgba(235,246,255,.85)'; g.fillStyle = '#fff'; g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath();
       for (const q of FALL) { const k = (q.y + S.t * q.v * (kind === 'rain' ? 1.5 : .2)) % 1, x = X(650 + 460 * ((q.x + (kind === 'rain' ? 0 : Math.sin(S.t + q.y * 9) * .02)) % 1)), y = Y(210 + 340 * k); if (kind === 'rain') { g.moveTo(x, y); g.lineTo(x - 4, y + 17); } else { g.moveTo(x + 4 * q.v, y); g.arc(x, y, 4.6 * q.v, 0, TAU); } } kind === 'rain' ? g.stroke() : g.fill(); g.restore(); } });
   }
-  SCENES.care_dress = { bg: 'bg_care_playroom', music: 'plum', voice: ['care_d_sun', 'care_d_rain', 'care_d_snow', 'care_d_yes', 'care_d_more', 'care_d_done'], async run(S) {
+  SCENES.care_dress = { bg: 'bg_care_playroom', music: 'cl_minuet', voice: ['care_d_sun', 'care_d_rain', 'care_d_snow', 'care_d_yes', 'care_d_more', 'care_d_done'], async run(S) {
     await begin(S); const d = today(), a = dressed(S, 400, 744, .66, { z: 4 }), mine = wearOf(d.id); weather(S, d.weather); a.outfit = mine;
     const names = Object.keys(CARE_CLOTHES), good = names.filter(n => CARE_CLOTHES[n].for === d.weather), order = mix(names), spot = { hat: -560, eyes: -452, neck: -250 }, size = { hat: [230, 120], eyes: [230, 80], neck: [230, 120] };
     const list = order.map(n => { const c = CARE_CLOTHES[n], m = ART[n]; return S.prop(n, 0, 0, { z: 8, n, slot: c.slot, s: 0, base: Math.min(150 / m.w, 116 / m.h), shade: 0, draw(g) { if (this.on) return; Prop.prototype.draw.call(this, g); } }); });
@@ -170,13 +170,13 @@ const Care = (() => {
 
   // ================================================================ four games. The child chooses; a game that was played today has a star
   const GAMES = ['maze', 'hide', 'bubbles', 'wool'];
-  SCENES.care_play = { bg: 'bg_care_playroom', music: 'twinkle', voice: ['care_p_pick'], async run(S) {
+  SCENES.care_play = { bg: 'bg_care_playroom', music: 'cl_flaxen', voice: ['care_p_pick'], async run(S) {
     await begin(S); const d = today(), a = dressed(S, 400, 744, .6, { z: 3 }), names = GAMES, first = names.find(n => !d.played.has(n)) || names[0]; a.setRest({ mood: 'happy' });
     const list = names.map(n => S.add(new Prop(null, 0, 0, { z: 8, s: 0, w: 168, h: 168, n, shade: 0, paint(g, q) { sprite(g, q, n, fine(q), [-100, -100, 110, 116], p => disc(p, n)); if (d.played.has(n)) star(g, 56, 54, .72); } })));
     S.place = () => { const w = View.wide; a.pose(w ? { x: 400, y: 744, s: .62 } : { x: 400, y: Math.min(View.b, 806), s: .68 }); list.forEach((q, i) => { q.x = 400 + (i % 2 ? 1 : -1) * (w ? 330 : 270); q.y = (w ? 300 : Math.max(View.t + 330, 170)) + (i >> 1) * (w ? 250 : 260); }); }; S.place(); list.forEach((q, i) => S.wait(.1 + i * .1).then(() => S.to(q, { s: View.wide ? 1.2 : 1.1 }, .45, Ease.back))); S.react(a, 'giggle'); S.ask('care_p_pick');
     const q = await S.tapOn(list, { hint: list[names.indexOf(first)] }); S.line = null; Sound.sfx('choose'); S.stars(q.x, q.y, 12); q.squish(3); S.react(a, 'happy'); await S.wait(.7); return 'care_' + q.n;
   } };
-  for (const n of GAMES) SCENES['care_' + n] = { bg: { wool: 'bg_care_playroom', maze: 'bg_care_lawn' }[n] || 'bg_garden', music: n === 'maze' ? 'spring' : 'morning', voice: ['care_p_done', ...{ maze: ['care_z_berry', 'care_z_wool', 'care_z_pal', 'care_z_end', 'care_z_yes'], hide: ['care_p_hide', 'care_p_again', 'care_p_found'], bubbles: ['care_p_bubbles', 'care_n1', 'care_n2', 'care_n3', 'care_n4', 'care_n5'], wool: ['care_p_wool', 'care_p_back'] }[n]], async run(S) {
+  for (const n of GAMES) SCENES['care_' + n] = { bg: { wool: 'bg_care_playroom', maze: 'bg_care_lawn' }[n] || 'bg_garden', music: { maze: 'spring', hide: 'cl_soldiers', bubbles: 'cl_gymnopedie', wool: 'cl_foreign' }[n], voice: ['care_p_done', ...{ maze: ['care_z_berry', 'care_z_wool', 'care_z_pal', 'care_z_end', 'care_z_yes'], hide: ['care_p_hide', 'care_p_again', 'care_p_found'], bubbles: ['care_p_bubbles', 'care_n1', 'care_n2', 'care_n3', 'care_n4', 'care_n5'], wool: ['care_p_wool', 'care_p_back'] }[n]], async run(S) {
     await begin(S); UI.back('', () => Back.to('care_play')); await PLAY[n](S); today().played.add(n); Sound.sfx('success'); await S.say('care_p_done'); return go2(S, 'play');
   } };
   // A maze: every room is joined to the others by one way only. near: the rooms beside each room with no hedge between them; to: how many rooms it is from there to the goal
@@ -248,14 +248,14 @@ const Care = (() => {
   };
 
   // ================================================================ good night
-  SCENES.care_bed = { bg: 'bg_care_bedroom', music: 'lullaby', get voice() { return ['care_n_quilt', 'care_n_story', 'care_n_stroke', 'care_n_lamp', 'care_n_done', ...pages(today().id)]; }, async run(S) {
+  SCENES.care_bed = { bg: 'bg_care_bedroom', music: 'cl_berceuse', get voice() { return ['care_n_quilt', 'care_n_story', 'care_n_stroke', 'care_n_lamp', 'care_n_done', ...pages(today().id)]; }, async run(S) {
     await begin(S); const d = today(), a = dressed(S, 400, 0, .66, { z: 2, noTail: true, noShadow: true, idles: false }), bed = S.prop('care_bed', 400, 0, { z: 1, shade: 0 }), quilt = S.prop('care_quilt', 400, 0, { z: 3, shade: 0, up: 0 }), table = S.prop('care_table', 0, 0, { z: 1.4, shade: 0 }), light = { a: 1 }, glowy = S.add({ z: 1.45, update() {}, draw(g) { if (light.a > .02) { g.globalAlpha = light.a * .8; g.drawImage(glow, lamp.x - 270, lamp.y - 380, 540, 540); g.globalAlpha = 1; } } }), lamp = S.prop('care_lamp', 0, 0, { z: 1.5, s: .6, shade: 0 }); a.outfit = {}; a.alpha = 1;
     const low = 800, chin = () => headOf(a).y + 122 * a.k; S.place = () => { const w = View.wide, s = w ? .88 : .74, y = (w ? 850 : 860); Object.assign(bed, { x: w ? 400 : 330, y, s }); Object.assign(quilt, { x: bed.x, s: s * .98 }); a.pose({ x: bed.x, y: y - 450 * s + 436 * a.k, s: w ? .66 : .6 }); quilt.y = low + (chin() - low) * quilt.up; Object.assign(table, { x: w ? 905 : 716, y: w ? 560 : 600, s: w ? .9 : .5 }); Object.assign(lamp, { x: table.x, y: table.y + 6, s: w ? .62 : .44 }); }; S.place();
     a.setRest({ mood: 'calm', lid: .4 }); S.react(a, 'sleepy'); await S.wait(.6); S.ask('care_n_quilt'); const y0 = low - 60, y1 = chin() + 30; await S.trace({ path: p => [bed.x, y0 + (y1 - y0) * p], flip: null, on: p => { quilt.up = p; quilt.y = low + (chin() - low) * p; } }); Sound.sfx('fluff'); S.react(a, 'purr'); await S.wait(.7);
     // the story
     S.line = null; await S.say('care_n_story'); await tell(S, d.id); if (!mem.heard.includes(d.id)) { mem.heard.push(d.id); write(); }
     const H = headOf(a), paw = S.prop('hand', View.R + 100, H.y, { z: 30, s: .9, a: 0 }); let purr = 0; a.setRest({ mood: 'yum' }); S.ask('care_n_stroke'); await S.stroke({ way: 'any', zone: { x: H.x, y: H.y - 40, rx: 170, ry: 110 }, need: 1500, on: (p, v) => { if (S.t - purr > 1.5) { purr = S.t; S.noise(a, 'purr'); S.hearts(H.x, H.y - 110, 2); } a.nodTo = p * 8; } }); S.drop(paw); a.setRest({ mood: 'sleep' }); a.noIdle = true; await S.wait(.3);
-    S.ask('care_n_lamp'); await S.tapOn(lamp); S.line = null; Sound.sfx('click'); S.tint = null; const dark = { z: 20, a: 0, update() {}, draw(g) { if (this.a > .01) { g.globalAlpha = this.a; g.fillStyle = '#0c1038'; g.fillRect(View.L - 2, View.T - 2, View.vw + 4, View.vh + 4); g.globalAlpha = 1; } } }; S.add(dark); S.to(light, { a: 0 }, .25); S.to(dark, { a: .42 }, .7); let z = 0; const zz = S.every(1.2, () => { if (++z > 12) return zz.stop(); S.puff('fx_star', rand(View.l + 60, View.r - 60), rand(View.t + 40, 300), { life: 2.2, s: .15, s1: .6, a: .9, z: 40 }); }); UI.back(); await S.wait(.5); await S.say('care_n_done'); did('bed'); S.noise(a, 'sleepy', .5); UI.show('again'); await new Promise(ok => { UI.onPlay = ok; }); UI.hide('again'); day = null; return 'care_pick';
+    S.ask('care_n_lamp'); await S.tapOn(lamp); S.line = null; Sound.sfx('click'); Sound.music('lullaby'); S.tint = null; const dark = { z: 20, a: 0, update() {}, draw(g) { if (this.a > .01) { g.globalAlpha = this.a; g.fillStyle = '#0c1038'; g.fillRect(View.L - 2, View.T - 2, View.vw + 4, View.vh + 4); g.globalAlpha = 1; } } }; S.add(dark); S.to(light, { a: 0 }, .25); S.to(dark, { a: .42 }, .7); let z = 0; const zz = S.every(1.2, () => { if (++z > 12) return zz.stop(); S.puff('fx_star', rand(View.l + 60, View.r - 60), rand(View.t + 40, 300), { life: 2.2, s: .15, s1: .6, a: .9, z: 40 }); }); UI.back(); await S.wait(.5); await S.say('care_n_done'); did('bed'); S.noise(a, 'sleepy', .5); UI.show('again'); await new Promise(ok => { UI.onPlay = ok; }); UI.hide('again'); day = null; return 'care_pick';
   } };
 
   // ---- a story in four pages. Each page is a little stage of its own in the book
@@ -286,7 +286,7 @@ const Care = (() => {
   }
 
   // ================================================================ the book of friends: every story that was heard at bedtime can be heard again
-  SCENES.care_book = { bg: 'bg_care_playroom', music: 'twinkle', voice: ['care_book', 'care_book_wait'], async run(S) {
+  SCENES.care_book = { bg: 'bg_care_playroom', music: 'cl_flaxen', voice: ['care_book', 'care_book_wait'], async run(S) {
     await begin(S); await Friends.load(FRIENDS); const list = FRIENDS.map((id, i) => S.add(new Prop(null, 0, 0, { z: 8, s: 0, w: 196, h: 200, id, known: mem.heard.includes(id), shade: 0, paint(g, q) { sprite(g, q, id + q.known, fine(q), [-116, -116, 124, 130], p => frameOf(p, id, q.known)); } })));
     S.place = () => list.forEach((q, i) => { const w = View.wide, n = w ? 4 : 2; q.x = 400 + (i % n - (n - 1) / 2) * (w ? 244 : 280); q.y = w ? 262 + (i / n | 0) * 262 : Math.max(View.t + 200, 20) + (i / n | 0) * 224; }); S.place(); list.forEach((q, i) => S.wait(i * .07).then(() => S.to(q, { s: 1 }, .4, Ease.back)));
     for (;;) { const heard = list.filter(q => q.known); S.ask('care_book'); const q = await S.tapOn(list, { hint: heard[0] || list.find(q => q.id === today().id) }); S.line = null; if (q.known) { Sound.sfx('choose'); S.stars(q.x, q.y, 12); await S.wait(.3); await tell(S, q.id); } else { q.wobble(.8); Sound.sfx('miss', { vol: .6 }); await S.say('care_book_wait'); } }

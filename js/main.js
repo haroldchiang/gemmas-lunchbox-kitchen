@@ -28,16 +28,17 @@ Sound.onLine = id => UI.caption(id); Sound.reading = () => UI.words;
 // ---- pictures: the first scene loads first, and the rest while the child looks at it
 const FIRST = Object.keys(ART_META).filter(n => /^(rumi|plum|pickle|toast)_|^hat$|^bg_garden$|^hand$|^fx_/.test(n)), loading = {};
 const metaOf = n => ART_META[n] || SHARED_META[n], need = names => Promise.all(names.filter(n => n && metaOf(n)).map(n => loading[n] || (loading[n] = loadPicture(n, metaOf(n)).then(ok => ok || loadPicture(n, metaOf(n))))));
-let stickerBook = null; const loadStickers = () => fetch('dishes/stickers.json').then(r => r.json()).then(d => Promise.all(Object.entries(d).map(([n, m]) => loadPicture(n, m)))).catch(e => console.error('stickers', e));
+let stickerBook = null; const loadStickers = () => fresh('dishes/stickers.json').then(r => r.json()).then(d => Promise.all(Object.entries(d).map(([n, m]) => loadPicture(n, m)))).catch(e => console.error('stickers', e));
 async function rest() { const q = Object.keys(ART_META).filter(n => !loading[n]); const go = async () => { while (q.length) await need([q.shift()]); }; await Promise.all(Array.from({ length: 6 }, go)); }
 let everything = null;
 
 // ---- from scene to scene
-let busy = false;
+// Where a place has more than one tune, they take turns from round to round.
+let busy = false, turn = Math.random() * 2 | 0; const tuneFor = m => Array.isArray(m) ? m[turn % m.length] : m;
 async function go(name) {
-  if (busy || !SCENES[name]) return; busy = true; const def = SCENES[name], again = !!Game.back; Game.back = false; UI.back(); Sound.quiet(); for (const id of ['play', 'again', 'ask']) el(id).hidden = true; el('title').hidden = true; if (scene) { scene.w = null; await wipe(1); }
+  if (busy || !SCENES[name]) return; busy = true; if (name === 'find' || name === 'gather') turn++; const def = SCENES[name], again = !!Game.back; Game.back = false; UI.back(); Sound.quiet(); for (const id of ['play', 'again', 'ask']) el(id).hidden = true; el('title').hidden = true; if (scene) { scene.w = null; await wipe(1); }
   if (name !== 'title' && everything) { let slow = setTimeout(() => el('load').classList.remove('gone'), 350); await everything; clearTimeout(slow); el('load').classList.add('gone'); }
-  await need([def.bg, def.counter]); const S = scene = new Scene({ bg: def.bg, counter: def.counter, name, again }); Pace.last = performance.now(); Game.scene = name; Game.step = ''; layout(); UI.scene(name); Sound.music(def.music); if (def.voice) Sound.ready(def.voice); el('load').classList.add('gone'); wipe(0);
+  await need([def.bg, def.counter]); const S = scene = new Scene({ bg: def.bg, counter: def.counter, name, again }); Pace.last = performance.now(); Game.scene = name; Game.step = ''; layout(); UI.scene(name); Sound.music(tuneFor(def.music)); if (def.voice) Sound.ready(def.voice); el('load').classList.add('gone'); wipe(0);
   busy = false; try { const next = await def.run(S); if (next && scene === S) go(next); } catch (e) { console.error('scene ' + name, e); if (scene === S && name !== 'title') go('title'); }
 }
 
@@ -78,7 +79,7 @@ function pageList(id, rows) {
   const box = el(id); if (box.childElementCount) return; const make = (tag, text, to, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; to.append(n); return n; };
   for (const t of rows) { const d = make('details', '', box), h = make('summary', '', d); make('span', t.title, h); make('span', t.where, h, 'where'); make('p', t.text, d); const p = make('p', t.sources.length > 1 ? 'Sources: ' : 'Source: ', d); t.sources.forEach((q, i) => { if (i) p.append('; '); const a = make('a', q.title, p); a.href = q.url; a.target = '_blank'; a.rel = 'noopener'; if (q.for) p.append(' (' + q.for + ')'); }); p.append('.'); }
 }
-const tuneList = () => { pageList('tunelist', TUNES.map(t => ({ ...t, where: t.country.replace(/ \(.*/, ''), text: t.origin }))); pageList('factlist', FACTS); };
+const tuneList = () => { pageList('classiclist', CLASSICS); pageList('tunelist', TUNES.map(t => ({ ...t, where: t.country.replace(/ \(.*/, ''), text: t.origin }))); pageList('factlist', FACTS); };
 // the version number, in small print on the title screen and at the end of the grown-ups' corner
 el('ver').textContent = el('version').textContent = 'Version ' + GAME_VERSION; for (const n of GAME_NEWS) { const p = document.createElement('p'); p.textContent = (GAME_NEWS.length > 1 ? n.v + ': ' : 'New in this version: ') + n.text; el('news').append(p); }
 function parents(open) { el('parents').hidden = !open; if (open) { dishList(); tuneList(); Sound.hush(); for (const [id, k] of [['s-voice', 'voice'], ['s-music', 'music'], ['s-sfx', 'sfx']]) el(id).checked = Sound.on[k]; el('s-words').checked = UI.words; el('fullrow').hidden = !document.fullscreenEnabled; el('homerow').hidden = window.top !== window || !/^http/.test(location.protocol) || !!navigator.standalone || matchMedia('(display-mode: standalone)').matches; el('shut').focus({ preventScroll: true }); } }
