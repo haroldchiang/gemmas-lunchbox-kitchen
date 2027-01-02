@@ -67,7 +67,7 @@ function clockHands(g, p) {                                              // the 
   const hand = (a, len, w, c) => { g.save(); g.rotate(a); g.strokeStyle = 'rgba(60,30,10,.25)'; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(3, 5); g.lineTo(3, -len + 5); g.stroke(); g.strokeStyle = c; g.beginPath(); g.moveTo(0, 10); g.lineTo(0, -len); g.stroke(); g.restore(); };
   hand((p.min / 720) * TAU, 58, 11, '#5a3420'); hand((p.min / 60) * TAU, 88, 7.5, '#d9554a'); g.fillStyle = '#5a3420'; g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fill();
 }
-async function passTime(S, clock, minutes, sec) { const tick = S.every(.5, () => Sound.sfx('tick', { vary: 0, vol: .8 })); clock.wobble(.3); await S.to(clock, { min: clock.min + minutes }, sec, Ease.soft); tick.stop(); Sound.sfx('ding', { vary: 0 }); clock.wobble(.8); S.stars(clock.x, clock.y - 40, 8); }
+async function passTime(S, clock, minutes, sec) { const tick = S.every(CLOCK.tick, () => Sound.sfx('tick', { vary: 0, vol: CLOCK.soft })); clock.wobble(.3); await S.to(clock, { min: clock.min + minutes }, sec, Ease.soft); tick.stop(); Sound.sfx('ding', { vary: 0 }); clock.wobble(.8); S.stars(clock.x, clock.y - 40, 8); }
 const makeClock = (S, x, y, s, z = 24) => S.prop('clock', x, y, { s, z, min: 9 * 60, over: clockHands });
 
 // ---- the paws of the friend who is helping, seen close up from the front of the picture
@@ -86,7 +86,7 @@ const SCENES = {};
 SCENES.title = { bg: 'bg_garden', music: 'morning', async run(S) {
   Game.chosen = false; Friends.load(FRIENDS);
   const cast = ALL.map((id, i) => S.actor(id, 0, 610, .62, { z: i === 1 || i === 2 ? 3 : 2 })); S.place = () => { const d = View.wide ? 236 : 196; cast.forEach((a, i) => a.pose({ x: 400 + (i - 1.5) * d, y: View.wide ? 612 : 640, s: View.wide ? .64 : .56 })); }; S.place(); cast.forEach(a => a.setRest({ armL: .14, armR: .14, mood: 'calm' }));
-  UI.show('play'); let n = 0; S.every(2.1, () => { const a = cast[n++ % 4]; a.act(pick(['wave', 'cheer', 'wave', 'giggle'])); });
+  UI.show('play'); let n = 0; S.every(3.4, () => { const a = cast[n++ % 4]; a.act(pick(['wave', 'cheer', 'wave', 'giggle'])); });
   await new Promise(ok => { UI.onPlay = ok; }); UI.hide('play'); Sound.sfx('choose'); cast.forEach((a, i) => S.wait(i * .12).then(() => S.react(a, 'happy', { quiet: i > 1 }))); await S.wait(.9); return 'meet';
 } };
 
@@ -97,10 +97,10 @@ async function chooseFriend(S) {
   const rows = AT_FENCE.map((ids, r) => ids.map(id => S.actor(id, 0, 0, .54, { z: r ? 3 : 1, counter: !r, noShadow: !r }))), all = rows.flat(), line = S.again ? 'back_friend' : Game.met ? 'all_here' : 'welcome'; Game.met = true;
   S.place = () => { const w = View.wide, d = w ? Math.min(264, (View.vw - 240) / 3.5) : 176; rows.forEach((l, r) => l.forEach((a, i) => a.pose({ x: 400 + (i - 1.5) * d + (r ? d : -d) / 4, y: r ? w ? 750 : Math.min(View.b, 800) : w ? 590 : 580, s: w ? r ? .53 : .55 : .5 }))); }; S.place();
   let open = true, n = 0; S.wait(.2).then(() => S.say(line)).then(() => { if (open) S.ask('choose'); }); all.forEach((a, i) => S.wait(.35 + (i * 3 % 8) * .32).then(() => { if (open) S.react(a, 'hello', { vol: .45, quiet: i % 2 > 0 }); }));
-  const beat = S.every(1.3, () => { const a = all[n++ * 3 % 8]; if (S.t > 4 && !a.gest) a.hop(26); }), a = await S.tapOn(all, { hint: { mid: () => all[(S.t / 1.5 | 0) * 3 % 8].mid() } }); open = false; beat.stop();
-  Game.friend = a.id; Game.filling = FILLING[a.id]; S.line = null; UI.back('friend', Back.friends); Sound.sfx('choose'); S.stars(a.x, a.y - 420 * a.k, 14); S.hearts(a.x, a.y - 600 * a.k, 5); S.react(a, 'happy'); const others = all.filter(b => b !== a); for (const b of others) b.act('clap', { sec: 1.4 }); const said = S.say('hungry_' + a.id); await S.wait(.85);
+  const beat = S.every(2.6, () => { const a = all[n++ * 3 % 8]; if (S.t > 4 && !a.gest) a.hop(26); }), a = await S.tapOn(all, { hint: { mid: () => all[(S.t / 1.5 | 0) * 3 % 8].mid() } }); open = false; beat.stop();
+  Game.friend = a.id; Game.filling = FILLING[a.id]; S.line = null; UI.back('friend', Back.friends); Sound.sfx('choose'); S.stars(a.x, a.y - 420 * a.k, 14); S.hearts(a.x, a.y - 600 * a.k, 5); S.react(a, 'happy', { sure: true }); const others = all.filter(b => b !== a); for (const b of others) b.act('clap', { sec: 1.4 }); const said = S.say('hungry_' + a.id); await S.wait(.85);
   // the others make room: they duck behind the fence, or hop away over the lawn
-  S.place = null; const gone = Promise.all(others.map(b => { b.idles = false; if (b.counter) { b.noPaws = true; return S.to(b, { y: b.y + 340 }, .5, Ease.in); } const hop = S.every(.3, () => b.hop(34)); return S.to(b, { x: b.x + (b.x < 400 ? -1 : 1) * 900 }, .95, Ease.in).then(() => hop.stop()); })).then(() => { S.drop(others); Friends.join(a.id); });
+  S.place = null; const gone = Promise.all(others.map(b => { b.idles = false; if (b.counter) { b.noPaws = true; return S.to(b, { y: b.y + 340 }, .8, Ease.in); } const hop = S.every(.3, () => b.hop(30)); return S.to(b, { x: b.x + (b.x < 400 ? -1 : 1) * 900 }, 1.7, Ease.in).then(() => hop.stop()); })).then(() => { S.drop(others); Friends.join(a.id); });
   const p = dreamer(); if (a.counter) { a.noPaws = true; a.act('cheer', { plain: true }); await S.to(a, { y: 440 }, .22, Ease.out); a.counter = false; S.layer(a, 4); Sound.sfx('hop', { vol: .6 }); await S.arc(a, p.x, p.y, .6, 130, { s: p.s }); a.noPaws = a.noShadow = false; a.squashV = -3; } else { S.layer(a, 4); Sound.sfx('hop', { vol: .6 }); a.hop(90); await S.to(a, p, .55); }
   await gone; return { a, said };
 }
@@ -116,7 +116,7 @@ SCENES.meet = { bg: 'bg_garden', music: 'morning', async run(S) {
   a.setRest({ mood: 'calm', lookY: -1 }); dreams.forEach((q, i) => S.wait(i * .22).then(() => { Sound.sfx('pop', { rate: 1 + i * .12 }); S.to(q, { s: View.wide ? 1.3 : 1.14 }, .5, Ease.back); })); for (const q of [book, bento]) S.wait(.7).then(() => S.to(q, { s: 1 }, .45, Ease.back));
   let open = true, n = 0; Promise.resolve(said).then(() => { if (open) { S.ask(S.again ? 'back_dish' : 'dreams'); S.line = 'dreams'; } });
   // once, when the child looks and waits, the narrator tells what the arrow is for
-  const tip = S.every(.5, () => { if (Game.tipped || !open) return tip.stop(); if (S.line && S.idle > 6 && !Sound.speaking) { Game.tipped = true; S.idle = 0; UI.look(); S.say('back_tip'); } }); const beat = S.every(1.7, () => dreams[n++ % 3].wobble(.6)), got = await S.tapOn([...dreams, book, bento], { hint: { mid: () => dreams[(S.t / 1.6 | 0) % 3].mid() } }); open = false; beat.stop(); Sound.sfx('choose'); S.stars(got.x, got.y, 14); S.line = null;
+  const tip = S.every(.5, () => { if (Game.tipped || !open) return tip.stop(); if (S.line && S.idle > 6 && !Sound.speaking) { Game.tipped = true; S.idle = 0; UI.look(); S.say('back_tip'); } }); const beat = S.every(2.8, () => dreams[n++ % 3].wobble(.6)), got = await S.tapOn([...dreams, book, bento], { hint: { mid: () => dreams[(S.t / 1.6 | 0) % 3].mid() } }); open = false; beat.stop(); Sound.sfx('choose'); S.stars(got.x, got.y, 14); S.line = null;
   UI.back('dream', Back.dreams); if (got === book || got === bento) { got.squish(3); a.act('clap'); Game.chosen = got === bento; await S.wait(.5); return got === book ? 'menu' : 'boxes'; }
   Game.via = 'meet'; Game.dish = got.dish; const rice = got.dish === 'onigiri', loading = rice ? null : withDish(got.dish); if (loading) loading.catch(() => {}); S.react(a, 'happy'); S.hearts(a.x, a.y - 600 * a.k, 5); for (const q of dreams) if (q !== got) S.to(q, { s: 0 }, .35, Ease.in); S.to(got, { s: got.s * 1.18 }, .5, Ease.back);
   if (rice) await S.say(a.id); else { await S.wait(.4); await loading; } S.react(a, 'purr'); await S.say(rice ? 'onigiri' : got.dish + ':intro'); return rice ? 'gather' : 'find';
@@ -296,7 +296,7 @@ function milkGlass(g, full) { const a = ART.milk; g.save(); g.scale(.95, .95); a
 
 // Something spicy: rosy cheeks, a few drops of sweat and a merry little puff of fire. Always cheerful, never sore.
 function spice(S, a, k = 1) {
-  a.heatTo = 1; a.mood = 'hot'; a.spicy = k; Sound.sfx('fire', { rate: rand(.95, 1.15), gap: .08 }); S.wait(.25).then(() => S.noise(a, 'hot', .8)); a.hop(30);
+  a.heatTo = 1; a.mood = 'hot'; a.spicy = k; Sound.sfx('fire', { rate: rand(.9, 1), vol: .7, gap: .9 }); S.wait(.25).then(() => S.noise(a, 'hot', .8)); a.hop(30);
   for (let i = 0; i < 5; i++) S.wait(i * .16).then(() => { const m = a.mouthAt(), side = a.x < 400 ? 1 : -1; S.puff('fx_flame', m.x + side * 16 * a.s, m.y - 4, { vx: side * rand(130, 210) * k, vy: rand(-70, -20), life: rand(.5, .7), s: .26, s1: rand(.75, 1.05) * k, r: side * 1.35, a: .96, fade: .45, z: 34 }); });
   for (let i = 0; i < 8; i++) S.wait(i * .22).then(() => { const h = a.headAt(), side = i % 2 ? 1 : -1; S.puff('fx_drop', h.x + side * rand(120, 150) * a.s, h.y - rand(20, 60) * a.s, { vx: side * rand(16, 44), vy: rand(-30, 20), g: 210, life: .95, s: rand(.4, .66), z: 33 }); });
   S.wait(1.1).then(() => { S.puff('fx_steam', a.x, a.y - 700 * a.s, { vy: -50, life: 1.2, s: .4, s1: 1, a: .6, z: 33 }); S.noise(a, 'giggle', .8); });

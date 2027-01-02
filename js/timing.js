@@ -16,14 +16,16 @@ const cloud = (S, x, y, rx = 150, ry = 70) => { for (let i = 0; i < 18; i++) { c
 const RING = { r: 176, w: 31, run: 3.1, from: -Math.PI / 2 - 3.1, good: 2.42, late: .76 };
 // For the first, second and third try: how many seconds the right moment lasts, and how long before the star a tap already counts.
 const MOMENT = [6, 8, 10], EARLY = [.9, 1.1, 1.3], TRIES = 3;
+// The clock never hurries the child: it ticks softly, once a second from the first moment to the last, and its bell sounds again only now and then. Nothing flashes.
+const CLOCK = { tick: 1, soft: .5, bell: 2.8 };
 const ringAt = R => R.t <= R.ready ? RING.from + RING.run * R.t / R.ready : -Math.PI / 2 + (R.good === Infinity ? 0 : Math.min(RING.good + RING.late, RING.good * (R.t - R.ready) / R.good));
 function ringPaint(g, p) {
   const R = p.ring; if (!R || !R.a) return; const top = -Math.PI / 2, r = RING.r, bow = (a, b, c, w = RING.w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, a, b); g.stroke(); }, red = R.good !== Infinity, now = ringAt(R), on = R.rang && !R.end, t = p.t;
   g.save(); g.globalAlpha *= R.a; g.lineCap = 'round'; bow(0, TAU, 'rgba(70,36,14,.28)', RING.w + 17); bow(0, TAU, '#7d4a26', RING.w + 9); bow(0, TAU, '#fff4da');
-  g.lineCap = 'butt'; if (red) bow(top + RING.good, top + RING.good + RING.late, on && R.t > R.ready + R.good * .7 && Math.sin(t * 22) > 0 ? '#ff8d6a' : '#e4694b'); bow(top - Math.max(.1, RING.run * (R.early || 0) / R.ready), top + (red ? RING.good : .5), on ? '#6fd04a' : '#a9dc8c');
+  g.lineCap = 'butt'; if (red) bow(top + RING.good, top + RING.good + RING.late, on && R.t > R.ready + R.good * .7 ? `hsl(${12 + 4 * Math.sin(t * 3)} 74% ${62 + 6 * Math.sin(t * 3)}%)` : '#e4694b'); bow(top - Math.max(.1, RING.run * (R.early || 0) / R.ready), top + (red ? RING.good : .5), on ? '#6fd04a' : '#a9dc8c');
   g.lineCap = 'round'; if (R.t > .02) bow(RING.from + .06, Math.max(RING.from + .08, Math.min(now, top + .02)), '#ffab2e'); if (R.rang && red) { g.lineCap = 'butt'; bow(top, now, R.end === 'late' ? '#b7341f' : '#39a52b'); }
   // the star, asleep until it is time
-  const k = R.rang && R.end !== 'late' ? 1.62 + Math.sin(t * 9) * .16 : 1.02; g.save(); g.translate(0, -r); if (R.rang && R.end !== 'late') { const u = 104 + Math.sin(t * 9) * 12; g.globalAlpha *= .95; g.drawImage(glow, -u, -u, 2 * u, 2 * u); g.globalAlpha = R.a; } g.rotate(R.rang ? Math.sin(t * 7) * .16 : 0); g.fillStyle = '#7d4a26'; g.beginPath(); g.arc(0, 0, 33, 0, TAU); g.fill(); g.fillStyle = R.rang ? '#fff2b0' : '#fff9e8'; g.beginPath(); g.arc(0, 0, 28, 0, TAU); g.fill(); star(g, 0, 0, .62 * k, !R.rang || R.end === 'late'); g.restore();
+  const k = R.rang && R.end !== 'late' ? 1.62 + Math.sin(t * 3.4) * .13 : 1.02; g.save(); g.translate(0, -r); if (R.rang && R.end !== 'late') { const u = 104 + Math.sin(t * 3.4) * 10; g.globalAlpha *= .95; g.drawImage(glow, -u, -u, 2 * u, 2 * u); g.globalAlpha = R.a; } g.rotate(R.rang ? Math.sin(t * 2.6) * .13 : 0); g.fillStyle = '#7d4a26'; g.beginPath(); g.arc(0, 0, 33, 0, TAU); g.fill(); g.fillStyle = R.rang ? '#fff2b0' : '#fff9e8'; g.beginPath(); g.arc(0, 0, 28, 0, TAU); g.fill(); star(g, 0, 0, .62 * k, !R.rang || R.end === 'late'); g.restore();
   if (R.t > .02 && !(R.rang && !red)) { const x = Math.cos(now) * r, y = Math.sin(now) * r; g.fillStyle = '#7d4a26'; g.beginPath(); g.arc(x, y, 21, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 16, 0, TAU); g.fill(); g.fillStyle = R.rang ? (now > top + RING.good ? '#d5452c' : '#39a52b') : '#ff9820'; g.beginPath(); g.arc(x, y, 9.5, 0, TAU); g.fill(); }
   g.restore();
 }
@@ -50,9 +52,9 @@ function watch(S, o, R, paw) {
     const open = () => { if (R.over) return; const list = [clock, ...(o.targets || [])], w = S.tapOn(o.only || list, { hint: o.hint || clock, accept, quiet: !R.rang || (R.good !== Infinity && !R.miss) }); S.w.timed = R; w.then(() => end(R.t >= R.ready - R.early ? 'good' : 'soon')); };
     clock.tick = dt => {
       if (paused()) return; R.t += dt; tock += dt; const p = R.t / R.ready, late = R.good === Infinity ? 0 : (R.t - R.ready) / R.good; clock.min = from + (o.minutes || 20) * Math.min(1.3, p);
-      if (tock > (late > .6 ? .2 : .5)) { tock = 0; Sound.sfx('tick', { vary: 0, vol: late > .6 ? 1 : .8 }); }
+      if (tock > CLOCK.tick) { tock = 0; Sound.sfx('tick', { vary: 0, vol: CLOCK.soft }); }
       if (!R.rang) { o.show(Math.min(1, p)); if (p < 1) return; R.rang = true; Sound.sfx('ding', { vary: 0 }); clock.wobble(.9); clock.glowTo = 1; S.stars(clock.x, clock.y - 100, 9); if (o.rang) o.rang(R.help); if (paw) { S.say('help_now'); S.wait(1.1).then(() => paw.tap()).then(() => end('good')); return; } if (S.w && S.w.timed === R && (R.miss || R.good === Infinity)) { S.w.quiet = false; S.idle = R.miss ? 4.2 : 0; S.asks = 0; if (!o.auto) S.line = 'star_now'; if (R.miss && !o.auto) S.say('star_now'); } return; }
-      beat += dt; if (beat > .85) { beat = 0; clock.wobble(.55); Sound.sfx('ding', { vary: 0, vol: .45, rate: 1.26 }); }
+      beat += dt; if (beat > CLOCK.bell) { beat = 0; clock.wobble(.4); Sound.sfx('ding', { vary: 0, vol: .4 }); }
       if (paw) return; if (late > .62 && o.warn) o.warn(Math.min(1, (late - .62) / .38), dt); if (late >= 1) end('late');
     }; if (!paw) S.wait(1.5).then(open);
   });

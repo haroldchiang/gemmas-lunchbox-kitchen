@@ -3,11 +3,27 @@ const cv = document.getElementById('stage'), cx = cv.getContext('2d', { alpha: f
 const back = document.createElement('canvas'), bx = back.getContext('2d', { alpha: false });
 // L, R, T and B are the edges of the whole picture; l, r, t and b are the edges of the part where a finger may have to touch.
 const View = { w: 0, h: 0, dpr: 1, S: 1, L: 0, R: 800, T: 0, B: 760, l: 0, r: 800, t: 0, b: 760, vw: 800, vh: 760, wide: true };
-const Ease = { out: t => 1 - (1 - t) ** 3, in: t => t * t * t, io: t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, lin: t => t, back: t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, soft: t => .5 - Math.cos(t * Math.PI) / 2 };
+const Ease = { out: t => 1 - (1 - t) ** 3, in: t => t * t * t, io: t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, lin: t => t, back: t => 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2, soft: t => .5 - Math.cos(t * Math.PI) / 2 };
 const rand = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
 let scene = null, clockLast = 0, beat = 1 / 60;                          // beat: seconds since the picture before this one
 // a movement that comes nearer by the part k in every sixtieth of a second, however many pictures there are
 const soft = (k, dt) => 1 - (1 - k) ** (dt * 60);
+
+// ---- The whole game is meant to calm. These few numbers set its pace: how many stars fly and how fast, how high the friends hop, and how long it is quiet before the narrator asks for the next thing.
+const CALM = {
+  few: .55,    // so many of the stars and hearts are left; 1 would be all of them
+  fly: .62,    // how fast they fly,
+  fall: .18,   // how much they are pulled down,
+  stay: 1.7,   // and how much longer they stay
+  hop: .62,    // how high a friend hops,
+  land: 1.6,   // and how soon the hop is over; 2.3 is a quick one
+  move: .84,   // the speed of a gesture
+  habit: 1.7,  // how much longer a friend waits before the next little habit
+  breath: .78, // how fast the friends breathe
+  wipe: .8,    // seconds in which the round window closes, or opens
+  cross: 820,  // nothing crosses the stage faster than so many units in a second; the stage is 800 wide
+  pause: .6,   // seconds of quiet before the narrator asks for something
+};
 
 // The rim. A tablet keeps the edges of its screen for itself: a finger that comes down there can open the Dock, another app, the controls or the page before.
 // So everything that has to be touched stands inside a rim, in points on the screen, and only the background goes on to the edge. The narrator's words stand at the foot of it.
@@ -62,8 +78,8 @@ class Prop {
   }
   draw(g) {
     if (this.a <= .003) return; g.save(); g.globalAlpha *= this.a; Shade.prop(g, this);
-    if (this.glow > .02) { const c = this.mid(), b = this.box(), k = (1.5 + Math.sin(this.t * 4) * .1) * Math.max(b.x1 - b.x0, b.y1 - b.y0, 120) * .62; const old = g.globalAlpha; g.globalAlpha = old * this.glow * (.72 + Math.sin(this.t * 4) * .2); g.drawImage(glow, c.x - k, c.y - k, 2 * k, 2 * k); g.globalAlpha = old; }
-    g.translate(this.x, this.y + (this.bob ? Math.sin(this.t * 3.2) * this.bob : 0)); g.rotate(this.r + Math.sin(this.wob * 26) * .16 * this.wob); g.scale(this.s * this.sx * (1 - this.squash * .7), this.s * this.sy * (1 + this.squash));
+    if (this.glow > .02) { const c = this.mid(), b = this.box(), k = (1.5 + Math.sin(this.t * 2.6) * .1) * Math.max(b.x1 - b.x0, b.y1 - b.y0, 120) * .62; const old = g.globalAlpha; g.globalAlpha = old * this.glow * (.72 + Math.sin(this.t * 2.6) * .2); g.drawImage(glow, c.x - k, c.y - k, 2 * k, 2 * k); g.globalAlpha = old; }
+    g.translate(this.x, this.y + (this.bob ? Math.sin(this.t * 3.2) * this.bob : 0)); g.rotate(this.r + Math.sin(this.wob * 17) * .1 * this.wob); g.scale(this.s * this.sx * (1 - this.squash * .7), this.s * this.sy * (1 + this.squash));
     if (this.paint) this.paint(g, this); else if (this.art) this.art.draw(g, 0, 0); if (this.over) this.over(g, this); g.restore();
   }
 }
@@ -78,20 +94,22 @@ class Scene {
   layer(o, z) { o.z = z; this.items.sort((a, b) => a.z - b.z || a.seq - b.seq); }
   // ---- time
   to(o, props, sec = .5, ease = Ease.io) {
+    sec = Math.max(sec, Math.hypot('x' in props ? props.x - o.x : 0, 'y' in props ? props.y - o.y : 0) / CALM.cross || 0);
     return new Promise(ok => { const keys = Object.keys(props); this.tw = this.tw.filter(w => { if (w.o !== o || !w.keys.some(k => keys.includes(k))) return true; w.ok(); return false; }); const from = {}; for (const k of keys) from[k] = o[k]; this.tw.push({ o, props, keys, from, t: 0, sec: Math.max(.001, sec), ease, ok }); });
   }
-  arc(o, x, y, sec = .6, high = 120, more = {}) { const x0 = o.x, y0 = o.y; o.goal = { x, y }; const c = { k: 0 }; const p = this.to(c, { k: 1 }, sec, Ease.soft); o.fly = () => { o.x = x0 + (x - x0) * c.k; o.y = y0 + (y - y0) * c.k - Math.sin(c.k * Math.PI) * high; }; if (Object.keys(more).length) this.to(o, more, sec); return p.then(() => { o.x = x; o.y = y; o.fly = o.goal = null; }); }
+  arc(o, x, y, sec = .6, high = 120, more = {}) { const x0 = o.x, y0 = o.y; sec = Math.max(sec, Math.hypot(x - x0, y - y0) / CALM.cross); o.goal = { x, y }; const c = { k: 0 }; const p = this.to(c, { k: 1 }, sec, Ease.soft); o.fly = () => { o.x = x0 + (x - x0) * c.k; o.y = y0 + (y - y0) * c.k - Math.sin(c.k * Math.PI) * high; }; if (Object.keys(more).length) this.to(o, more, sec); return p.then(() => { o.x = x; o.y = y; o.fly = o.goal = null; }); }
   wait(sec) { return new Promise(ok => this.tm.push({ t: sec, ok })); }
   every(sec, fn) { const me = { t: 0, sec, fn, rep: true }; this.tm.push(me); me.stop = () => { me.dead = true; }; return me; }
   // ---- narrator
-  say(id) { return this.over ? new Promise(() => {}) : Sound.say(id); }                    // a remark. A scene that has been left (over) says no more, and whatever waits for its words waits for ever
-  ask(id) { this.line = id; this.idle = 0; this.asks = 0; return this.say(id); }     // an instruction, repeated if the child pauses
+  say(id, pause) { return this.over ? new Promise(() => {}) : Sound.say(id, pause); }                    // a remark. A scene that has been left (over) says no more, and whatever waits for its words waits for ever
+  ask(id) { this.line = id; this.idle = 0; this.asks = 0; return this.say(id, CALM.pause); }     // an instruction, repeated if the child pauses
   // ---- particles
   puff(pic, x, y, p = {}) { this.fx.push(Object.assign({ pic, x, y, vx: 0, vy: 0, g: 0, life: 1, t: 0, s: 1, s1: null, r: 0, vr: 0, a: 1, z: 60, fade: .4 }, p)); if (this.fx.length > 260) this.fx.shift(); }
-  burst(pic, x, y, n = 10, p = {}) { for (let i = 0; i < n; i++) { const a = i / n * TAU + rand(-.3, .3), v = rand(.6, 1.1) * (p.v || 260); this.puff(pic, x, y, { vx: Math.cos(a) * v, vy: Math.sin(a) * v - (p.up || 60), g: p.g ?? 380, life: rand(.7, 1.1), s: rand(.4, .9) * (p.s || 1), vr: rand(-4, 4), z: p.z || 60 }); } }
+  // drops of water fall as water does. Stars and petals float out, slow down and fade
+  burst(pic, x, y, n = 10, p = {}) { const wet = pic === 'fx_drop', m = wet || p.all ? n : Math.max(3, Math.round(n * CALM.few)); for (let i = 0; i < m; i++) { const a = i / m * TAU + rand(-.3, .3), v = rand(.6, 1.1) * (p.v || 260) * (wet ? 1 : CALM.fly), g = p.g ?? 380; this.puff(pic, x, y, { vx: Math.cos(a) * v, vy: Math.sin(a) * v - (p.up || 60) * (wet ? 1 : CALM.fly), life: rand(.7, 1.1), s: rand(.4, .9) * (p.s || 1), z: p.z || 60, ...(wet ? { g, vr: rand(-4, 4) } : { g: g * CALM.fall, vr: rand(-1.2, 1.2), life: rand(.8, 1.1) * CALM.stay, drag: 1.3, rise: .25, fade: .7 }) }); } }
   steam(x, y, w = 60, s = 1) { this.puff('fx_steam', x + rand(-w, w), y + rand(-8, 8), { vx: rand(-10, 10), vy: rand(-80, -50), life: rand(1.6, 2.4), s: rand(.5, .9) * s, s1: rand(1.3, 1.9) * s, a: .62, fade: .6, z: 55 }); }
   stars(x, y, n = 12) { this.burst('fx_star', x, y, n, { s: .85 }); }
-  hearts(x, y, n = 4) { for (let i = 0; i < n; i++) this.puff('fx_heart', x + rand(-50, 50), y + rand(-20, 20), { vx: rand(-20, 20), vy: rand(-110, -70), life: rand(1.1, 1.6), s: rand(.4, .75), vr: rand(-.6, .6), fade: .5 }); }
+  hearts(x, y, n = 4) { for (let i = 0; i < Math.max(1, Math.round(n * CALM.few)); i++) this.puff('fx_heart', x + rand(-50, 50), y + rand(-20, 20), { vx: rand(-14, 14), vy: rand(-72, -46), life: rand(1.1, 1.5) * CALM.stay, s: rand(.4, .75), vr: rand(-.3, .3), rise: .25, fade: .6 }); }
   // ---- waiting for the child
   // the nearest thing in reach of a finger
   nearest(list, x, y, more = 0, most = Infinity) { let best = null, d = Infinity; for (const q of list) { const f = q.far(x, y, more); if (f < d && f <= most) { d = f; best = q; } } return best && { q: best, d }; }
@@ -181,15 +199,15 @@ class Scene {
   }
   release(id) { Pace.touch(); this.touch.delete(id); const w = this.w; if (!w) return; if (w.kind === 'drag') { if (w.held && w.id === id) this.letGo(); return; } if (w.kind === 'trace') { if (w.down && w.id === id) { w.down = false; if (w.p >= w.enough) this.finish(w); else if (w.p > .12) this.idle = 2.5; } return; } if (!this.touch.size) w.down = false; }
   // ---- friends: a gesture, a face and a noise together
-  react(a, kind, o = {}) { a.act({ hello: 'wave', happy: 'cheer', wow: 'wow', giggle: 'giggle', munch: 'eat', sleepy: 'yawn', purr: 'tummy', hot: 'fan' }[kind] || kind, o); if (!o.quiet) this.noise(a, kind, o.vol); }
-  noise(a, kind, vol = 1) { if (this.over) return; Sound.sfx(a.id + '_' + kind, { vol, pan: clamp((a.x - 400) / 620, -1, 1), vary: .05, gap: .3 }); if (kind !== 'munch' && kind !== 'purr') a.voiceT = .5; }
+  react(a, kind, o = {}) { a.act({ hello: 'wave', happy: 'cheer', wow: 'wow', giggle: 'giggle', munch: 'eat', sleepy: 'yawn', purr: 'tummy', hot: 'fan' }[kind] || kind, o); if (!o.quiet) this.noise(a, kind, o.vol, o.sure); }
+  noise(a, kind, vol = 1, sure = kind === 'trick') { if (this.over) return; const heard = Sound.sfx(a.id + '_' + kind, { vol, pan: clamp((a.x - 400) / 620, -1, 1), vary: .05, gap: sure ? 0 : .3 }); if (heard !== false && kind !== 'munch' && kind !== 'purr') a.voiceT = .5; }
   // ---- each frame
   update(dt) {
     this.t += dt; this.pokeT -= dt;
     for (const w of [...this.tw]) { w.t += dt; const k = Math.min(1, w.t / w.sec), e = w.ease(k); for (const n of w.keys) w.o[n] = w.from[n] + (w.props[n] - w.from[n]) * e; if (k >= 1) { const i = this.tw.indexOf(w); if (i >= 0) this.tw.splice(i, 1); w.ok(); } }
     for (const m of [...this.tm]) { if (m.dead) { this.tm.splice(this.tm.indexOf(m), 1); continue; } if (m.rep) { m.t += dt; if (m.t >= m.sec) { m.t -= m.sec; m.fn(); } } else if ((m.t -= dt) <= 0) { this.tm.splice(this.tm.indexOf(m), 1); m.ok(); } }
     for (const o of [...this.items]) { if (o.fly) o.fly(); o.update(dt); }
-    for (const p of this.fx) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; } this.fx = this.fx.filter(p => p.t < p.life);
+    for (const p of this.fx) { p.t += dt; if (p.drag) { const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; } p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; } this.fx = this.fx.filter(p => p.t < p.life);
     if (this.w && this.w.kind === 'drag' && this.w.held && !this.touch.has(this.w.id)) this.letGo();
     { const w = this.w, q = w && w.kind === 'drag' && w.held; if (q) { const f = Math.min(1, dt * 14); w.vx += ((w.x - w.px) / dt - w.vx) * f; w.vy += ((w.y - w.py) / dt - w.vy) * f; w.px = w.x; w.py = w.y; w.k = Math.min(1, w.k + dt * 9); const e = w.k, tx = w.x + w.gx * (1 - e) + w.dx * e, ty = w.y + w.gy * (1 - e) + w.dy * e; q.x += (tx - q.x) * Math.min(1, dt * 34); q.y += (ty - q.y) * Math.min(1, dt * 34); if (w.over) w.over(q, this.inside(q), dt); if (w.calm && w.held === q) { const c = w.calm(q); q.still = c && w.far > 30 && Math.hypot(w.vx, w.vy) < 130 && this.inside(q) ? (q.still || 0) + dt : 0; if (q.still > c) { q.still = 0; this.letGo(); } } } }
     if (this.tick) this.tick(dt); this.help(dt);
@@ -217,7 +235,7 @@ class Scene {
     const h = this.hand; if (h.a > .01) { if (h.ring) { g.globalAlpha = h.a * (1 - h.ring) * .9; g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.arc(h.rx, h.ry, 18 + h.ring * 46, 0, TAU); g.stroke(); } g.globalAlpha = h.a * (this.w && this.w.kind !== 'tap' ? h.f ?? 1 : 1); ART.hand.draw(g, h.x, h.y, .82 * h.s); g.globalAlpha = 1; }
   }
   puffDraw(g, p) {
-    const k = p.t / p.life, s = p.s1 === null ? p.s : p.s + (p.s1 - p.s) * k, a = p.a * Math.min(1, (1 - k) / p.fade) * Math.min(1, p.t / .06); g.globalAlpha = Math.max(0, a);
+    const k = p.t / p.life, s = p.s1 === null ? p.s : p.s + (p.s1 - p.s) * k, a = p.a * Math.min(1, (1 - k) / p.fade) * Math.min(1, p.t / (p.rise || .06)); g.globalAlpha = Math.max(0, a);
     if (p.ring) { g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 5; g.beginPath(); g.arc(p.x, p.y, 34 * s, 0, TAU); g.stroke(); } else if (p.dot) { g.fillStyle = p.dot; g.beginPath(); g.ellipse(p.x, p.y, 3.4 * s, 3.4 * s * (p.long || 1), p.r, 0, TAU); g.fill(); } else if (ART[p.pic]) { g.save(); g.translate(p.x, p.y); g.rotate(p.r); ART[p.pic].draw(g, 0, 0, p.flip ? -s : s, s); g.restore(); }
     g.globalAlpha = 1;
   }
@@ -258,8 +276,8 @@ function markDraw(g, m) {
 // ---- a round window closes over one scene and opens on the next
 const Wipe = { k: 0, to: 0, x: 400, y: 400, done: null };
 function wipeDraw(g, dt) {
-  const w = Wipe; if (w.k !== w.to) { w.k = clamp(w.k + Math.sign(w.to - w.k) * dt / .48, 0, 1); if (w.k === w.to && w.done) { const d = w.done; w.done = null; d(); } } if (w.k <= 0) return;
-  const { S, dpr, L, T, vw, vh } = View; g.setTransform(S * dpr, 0, 0, S * dpr, -L * S * dpr, -T * S * dpr); g.globalAlpha = 1; const r = Math.hypot(vw, vh) * .72 * (1 - Ease.io(w.k)); g.fillStyle = '#2f7f74'; g.beginPath(); g.rect(L - 4, T - 4, vw + 8, vh + 8); if (r > 1) g.arc(w.x, w.y, r, 0, TAU, true); g.fill();
+  const w = Wipe; if (w.k !== w.to) { w.k = clamp(w.k + Math.sign(w.to - w.k) * dt / CALM.wipe, 0, 1); if (w.k === w.to && w.done) { const d = w.done; w.done = null; d(); } } if (w.k <= 0) return;
+  const { S, dpr, L, T, vw, vh } = View; g.setTransform(S * dpr, 0, 0, S * dpr, -L * S * dpr, -T * S * dpr); g.globalAlpha = 1; const r = Math.hypot(vw, vh) * .72 * (1 - Ease.soft(w.k)); g.fillStyle = '#2f7f74'; g.beginPath(); g.rect(L - 4, T - 4, vw + 8, vh + 8); if (r > 1) g.arc(w.x, w.y, r, 0, TAU, true); g.fill();
   if (r > 1) { g.strokeStyle = '#ffe9b8'; g.lineWidth = 13; g.beginPath(); g.arc(w.x, w.y, r, 0, TAU); g.stroke(); }
 }
 const wipe = (to, x = 400, y = 400) => new Promise(ok => { Object.assign(Wipe, { to, x, y, done: ok }); if (Wipe.k === to) { Wipe.done = null; ok(); } });

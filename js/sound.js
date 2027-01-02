@@ -14,7 +14,7 @@ const Sound = (() => {
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older browsers */ }
       ctx = new AC(); const out = ctx.createDynamicsCompressor(); out.threshold.value = -9; out.knee.value = 9; out.ratio.value = 5; out.attack.value = .004; out.release.value = .2; all = ctx.createGain(); all.connect(ctx.destination); out.connect(all);
       const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
-      gMusic = gain(on.music ? .5 : 0, out); gDuck = gain(1, gMusic); gVoice = gain(on.voice ? 1.15 : 0, out); gSfx = gain(on.sfx ? .8 : 0, out);
+      gMusic = gain(on.music ? .5 : 0, out); gDuck = gain(1, gMusic); gVoice = gain(on.voice ? 1.15 : 0, out); const mild = ctx.createBiquadFilter(); mild.type = 'highshelf'; mild.frequency.value = 3200; mild.gain.value = -4; mild.connect(out); gSfx = gain(on.sfx ? .8 : 0, mild);      // the sharp edge is taken off every effect
       const n = ctx.createBufferSource(); n.buffer = ctx.createBuffer(1, 1, 22050); n.connect(out); n.start();
       timer = setInterval(pump, 900); if (want) music(want);
     }
@@ -58,19 +58,25 @@ const Sound = (() => {
     load('music/' + name + '.mp3').then(b => { if (tune !== me) return; me.b = b; me.next = ctx.currentTime + .06; const l = left.get(name); me.from = l && me.next - l.t < 150 && l.at < LOOP[name] - 8 ? l.at : 0; me.g.gain.setValueAtTime(0, ctx.currentTime); me.g.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.2); pump(); trim('music/', 2); }).catch(() => {});
   }
   function pump() { if (!tune || !tune.b) return; while (tune.next < ctx.currentTime + 5) { const n = ctx.createBufferSource(); n.buffer = tune.b; n.connect(tune.g); n.start(Math.max(tune.next, ctx.currentTime), tune.from); tune.nodes.push(n); if (tune.nodes.length > 3) tune.nodes.shift(); tune.next += LOOP[tune.name] - tune.from; tune.from = 0; } }
-  function duck(d) { if (!ctx) return; const t = ctx.currentTime; gDuck.gain.cancelScheduledValues(t); gDuck.gain.setTargetAtTime(d ? .34 : 1, t, d ? .09 : .45); }
+  // while the narrator speaks the music steps back. It comes up again slowly, and only when the next sentence does not follow at once
+  function duck(d) { if (!ctx) return; const t = ctx.currentTime; gDuck.gain.cancelScheduledValues(t); gDuck.gain.setTargetAtTime(d ? .34 : 1, t + (d ? 0 : .8), d ? .14 : .8); }
 
   // ---- narrator: one line at a time; a new line fades the old one out
   function hush() { if (!talk) return; const me = talk; talk = null; if (me.node) { const t = ctx.currentTime; me.g.gain.setValueAtTime(1, t); me.g.gain.linearRampToValueAtTime(0, t + .09); try { me.node.stop(t + .1); } catch (e) { /* ended */ } } if (me.spoken) speechSynthesis.cancel(); me.end(); }
-  function say(id) {
+  // pause: so many seconds of quiet after the sentence before, if that one has only just come to its end
+  let ended = -1e6;
+  function say(id, pause = 0) {
     hush(); return new Promise(ok => {
       const me = talk = { id, over: false, node: null }; let safety = 0;
-      me.end = () => { if (me.over) return; me.over = true; clearTimeout(safety); if (talk === me) { talk = null; duck(false); } if (api.onLine) api.onLine(talk ? talk.id : null); ok(); };
-      if (api.onLine) api.onLine(id); const sec = (window.VOICE_TIME || {})[id] || 2;
-      if (!ctx || !on.voice) { safety = setTimeout(me.end, Math.min(api.reading && api.reading() ? 4 : 1.6, sec) * 1000); return; }      // time to read the subtitle
-      load('voice/' + id + '.mp3').then(b => {
-        if (me.over) return; me.g = ctx.createGain(); me.g.connect(gVoice); me.node = ctx.createBufferSource(); me.node.buffer = b; me.node.connect(me.g); me.node.onended = me.end; me.node.start(); duck(true); safety = setTimeout(me.end, (b.duration + 1.5) * 1000); trim('voice/', 26);
-      }, () => { if (!me.over) spoken(me); });
+      me.end = () => { if (me.over) return; me.over = true; clearTimeout(safety); if (talk === me) { talk = null; duck(false); ended = performance.now(); } if (api.onLine) api.onLine(talk ? talk.id : null); ok(); };
+      const rest = pause * 1000 - (performance.now() - ended); if (ctx && on.voice) load('voice/' + id + '.mp3').catch(() => {}); if (rest > 20) safety = setTimeout(go, rest); else go();
+      function go() {
+        if (me.over) return; if (api.onLine) api.onLine(id); const sec = (window.VOICE_TIME || {})[id] || 2;
+        if (!ctx || !on.voice) { safety = setTimeout(me.end, Math.min(api.reading && api.reading() ? 4 : 1.6, sec) * 1000); return; }      // time to read the subtitle
+        load('voice/' + id + '.mp3').then(b => {
+          if (me.over) return; me.g = ctx.createGain(); me.g.connect(gVoice); me.node = ctx.createBufferSource(); me.node.buffer = b; me.node.connect(me.g); me.node.onended = me.end; me.node.start(); duck(true); safety = setTimeout(me.end, (b.duration + 1.5) * 1000); trim('voice/', 26);
+        }, () => { if (!me.over) spoken(me); });
+      }
     });
   }
   // if a recording is missing, the device's own British voice reads the line
@@ -81,15 +87,19 @@ const Sound = (() => {
   }
   const ready = ids => { if (ctx) for (const id of ids) load('voice/' + id + '.mp3').catch(() => {}); };
 
-  // ---- effects: only for moves that do something
+  // ---- effects: only for moves that do something. They are soft, so that the narrator and the music lead: SOFTER (js/softer.js) says how much quieter each of them plays than it was recorded.
+  // One chime at a time, one friend at a time, and never more than three sounds within half a second: when several want to be heard at once, the first ones are, and the faces and gestures say the rest.
+  const FRIEND = /^(rumi|plum|pickle|toast|boba|pip|bramble|radish|sesame)_/, CHIME = /^(ding|choose|success|fanfare|sparkle)$/, TURN = { friend: 1.5, chime: .4 }, heard = { friend: -9, chime: -9 }, crowd = [], level = (name, vol) => Math.min(vol, ((window.SOFTER || {})[name] ?? 1) * Math.sqrt(vol));
+  // gives false when somebody else is heard instead
   function sfx(name, { vol = 1, rate = 1, pan = 0, vary = .035, gap = .05 } = {}) {
     if (!ctx || !on.sfx || ctx.state !== 'running') return; const b = buf.get(sfxFile(name)); if (!b) { load(sfxFile(name)).catch(() => {}); return; }
-    const t = ctx.currentTime; if (t - (last.get(name) || -9) < gap) return; last.set(name, t);
-    const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = b; n.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary); g.gain.value = vol * (talk ? .62 : 1); n.connect(g);
-    if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); p.connect(gSfx); } else g.connect(gSfx); n.start();
+    const t = ctx.currentTime, kind = !gap ? '' : FRIEND.test(name) ? 'friend' : CHIME.test(name) ? 'chime' : ''; while (crowd.length && t - crowd[0] > .5) crowd.shift();
+    if (t - (last.get(name) || -9) < gap || kind && t - heard[kind] < TURN[kind] || crowd.length > 2) return false; last.set(name, t); if (kind) heard[kind] = t; if (name !== 'tick') crowd.push(t);
+    const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = b; n.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level(name, vol) * (talk ? .62 : 1), t + .012); n.connect(g);
+    if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); p.connect(gSfx); } else g.connect(gSfx); n.start(t); return true;
   }
   function loop(name, play, vol = 1) {
-    if (!ctx) return; const cur = loops.get(name), t = ctx.currentTime;
+    if (!ctx) return; vol = level(name, vol); const cur = loops.get(name), t = ctx.currentTime;
     if (!play) { if (cur) { loops.delete(name); cur.off = true; if (cur.g) { cur.g.gain.cancelScheduledValues(t); cur.g.gain.setTargetAtTime(0, t, .1); setTimeout(() => { try { cur.n.stop(); } catch (e) { /* ended */ } }, 700); } } return; }
     if (cur) { if (cur.g) cur.g.gain.setTargetAtTime(vol, t, .1); cur.vol = vol; return; } const me = { vol }; loops.set(name, me);
     load(sfxFile(name)).then(b => { if (me.off) return; me.n = ctx.createBufferSource(); me.n.buffer = b; me.n.loop = true; me.g = ctx.createGain(); me.g.gain.value = 0; me.g.gain.setTargetAtTime(me.vol, ctx.currentTime, .12); me.n.connect(me.g); me.g.connect(gSfx); me.n.start(); }).catch(() => {});

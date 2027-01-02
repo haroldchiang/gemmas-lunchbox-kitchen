@@ -135,7 +135,7 @@ class Actor {
   wobble() { return this.hop(26); }
   // is this paw (-1 left, 1 right) already in the picture somewhere else, at a tool or at the front? Then it is not drawn here as well: a friend has two front legs
   away(m) { return this.hidePaw === m || this.hidePaw === 2 || this.front > 1 || (this.front === 1 && m === (this.x > 400 ? -1 : 1)); }
-  hop(h = 60) { this.hopT = 1; this.hopH = h; return this; }
+  hop(h = 60) { if (!(this.hopT > 0)) { this.hopT = 1; this.hopH = h * CALM.hop; } return this; }      // the next hop begins when this one is over
   // how high in the air. Only a small hop while the paws are at work
   hopUp() { return this.hopT > 0 ? Math.sin((1 - this.hopT) * Math.PI) * this.hopH * (this.front || this.hidePaw ? .35 : 1) : 0; }
   wave(sec = 1.4) { this.waveT = sec; return this; }
@@ -146,15 +146,15 @@ class Actor {
 
   update(dt) {
     this.t += dt; if (this.tick) this.tick(dt);
-    if (this.gest) { const e = this.gest; e.t += dt; if (e.t >= e.d) this.settle(); else e.q.f(this, e.t, e.t / e.d, e.dir); }
+    if (this.gest) { const e = this.gest; e.t += dt * CALM.move; if (e.t >= e.d) this.settle(); else e.q.f(this, e.t, e.t / e.d, e.dir); }
     const w = MANNERS[this.id] || {};
     if (this.scene && this.idles && w.idle && !this.gest && !this.busy && !this.hold && !this.waveT && this.mood === 'calm') {                               // a small habit while waiting
-      this.idleT -= dt; if (this.idleT <= 0) { this.idleT = lerp(w.every[0], w.every[1], Math.random()); const keep = [this.lookToX, this.lookToY], list = this.counter ? w.behind : w.idle; let n = list[Math.random() * list.length | 0]; if (n === this.lastIdle) n = list[Math.random() * list.length | 0]; this.lastIdle = n; this.act(n, { plain: true }); if (!this.gest.q.look) [this.lookToX, this.lookToY] = keep; }
+      this.idleT -= dt; if (this.idleT <= 0) { this.idleT = lerp(w.every[0], w.every[1], Math.random()) * CALM.habit; const keep = [this.lookToX, this.lookToY], list = this.counter ? w.behind : w.idle; let n = list[Math.random() * list.length | 0]; if (n === this.lastIdle) n = list[Math.random() * list.length | 0]; this.lastIdle = n; this.act(n, { plain: true }); if (!this.gest.q.look) [this.lookToX, this.lookToY] = keep; }
     }
     if (this.heart > 0) { this.heart += dt / 1.3; if (this.heart >= 1) this.heart = 0; }
     this.earV += (-this.ear * 120 - this.earV * 7 + (this.hopT > 0 ? -14 : 0)) * dt * (this.id === 'radish' ? 1 : 0); this.ear = clamp(this.ear + this.earV * dt, -.7, .7);
     { const q = 1 - Math.exp(-dt * 10); this.lid = lerp(this.lid, this.lidTo ?? (w.lid || 0), q); this.brow = lerp(this.brow, this.mood === 'grit' ? 1 : this.browTo, q); this.hat = lerp(this.hat, this.hatTo, q); }
-    if (this.voiceT > 0) { this.voiceT -= dt; this.mouth = Math.max(this.mouth, .35 + .2 * Math.sin(this.t * 22)); }
+    if (this.voiceT > 0) { this.voiceT -= dt; this.mouth = Math.max(this.mouth, .35 + .2 * Math.sin(this.t * 15)); }
     // Paws at the food. A gesture never brings more paws: for a wave one of the two lets go until the gesture is over, and the other one keeps the food.
     // It swings out and back past the cheek, not across the chest: an angle and the same angle plus a full turn look alike.
     const e = this.gest; if (e && this.hold && !this.heavy && !e.paw) e.paw = this.armRTo > 1 ? 1 : this.armLTo > 1 ? -1 : 0;
@@ -167,7 +167,7 @@ class Actor {
     this.gripL = lerp(this.gripL, this.onL ? 1 : 0, k); this.gripR = lerp(this.gripR, this.onR ? 1 : 0, k); this.up = lerp(this.up, this.hold && this.rest ? clamp((-this.rest.armL - 1.2) / 1.1, 0, 1) : 0, k);
     if (this.chew > 0) this.chew = Math.max(0, this.chew - dt);
     if (this.waveT > 0) this.waveT = Math.max(0, this.waveT - dt);
-    if (this.hopT > 0) { this.hopT = Math.max(0, this.hopT - dt * 2.3); if (!this.hopT) this.squashV = -3.2; }
+    if (this.hopT > 0) { this.hopT = Math.max(0, this.hopT - dt * CALM.land); if (!this.hopT) this.squashV = -2; }
     this.squashV += (-this.squash * 210 - this.squashV * 13) * dt; this.squash = clamp(this.squash + this.squashV * dt, -.25, .25);
     this.blinkT -= dt; if (this.blinkT < 0) this.blinkT = 2.2 + Math.random() * 3.4;
     this.blink = this.blinkT < .16 ? Math.sin(this.blinkT / .16 * Math.PI) : 0;
@@ -191,7 +191,7 @@ class Actor {
   draw(g) {
     const c = CAST[this.id], hop = this.hopUp();
     if (['head', 'body', 'arm', 'paw', 'tail', 'eye'].some(n => !ART[this.id + '_' + n])) return;                                          // still loading
-    const w = MANNERS[this.id] || {}, br = Math.sin(this.t * (w.breath || 2.1)) * .011 - this.jelly, sq = this.squash - this.tall, k = this.k;
+    const w = MANNERS[this.id] || {}, br = Math.sin(this.t * (w.breath || 2.1) * CALM.breath) * .011 - this.jelly, sq = this.squash - this.tall, k = this.k;
     let aL = this.away(-1) ? .14 : this.armL, aR = this.away(1) ? .14 : this.waveT > 0 ? 2.45 + Math.sin(this.t * 13) * .28 : this.armR;      // the arm that holds a tool is drawn by the kitchen
     g.save(); g.globalAlpha *= this.alpha; g.translate(this.x, this.y); g.scale(this.flip ? -k : k, k);
     if (!Shade.actor(g, this, hop) && !this.noShadow) { g.fillStyle = 'rgba(60,34,16,.2)'; g.beginPath(); g.ellipse(0, -4, 176 - hop * .5, 24, 0, 0, TAU); g.fill(); }
@@ -224,8 +224,8 @@ class Actor {
   }
 
   head(g, c, br) {
-    const ch = this.chew > 0 ? Math.sin(this.t * 19) : 0, hot = this.heat;
-    g.save(); g.translate(0, -436 - br * 330 + ch * 2.5 + this.nod); g.rotate(this.tilt + Math.sin(this.t * 1.3) * .014 + (hot > .3 ? Math.sin(this.t * 26) * .008 * hot : 0)); g.scale(1 + ch * .012, 1 - ch * .012);
+    const ch = this.chew > 0 ? Math.sin(this.t * 14) : 0, hot = this.heat;
+    g.save(); g.translate(0, -436 - br * 330 + ch * 2.5 + this.nod); g.rotate(this.tilt + Math.sin(this.t * 1.3) * .014 + (hot > .3 ? Math.sin(this.t * 14) * .008 * hot : 0)); g.scale(1 + ch * .012, 1 - ch * .012);
     const ear = ART[this.id + '_ear']; if (ear) for (const m of [-1, 1]) { g.save(); g.translate(m * 62, -128); g.scale(m, 1); g.rotate((m < 0 ? .1 : .34) + this.ear * (m < 0 ? 1 : .8) + Math.sin(this.t * 2.3 + m) * .02); ear.draw(g, 0, 0, .96, m < 0 ? .98 : .94); g.restore(); }
     ART[this.id + '_head'].draw(g, 0, 0); if (!this.still(g, c, ch)) this.face(g, c, ch); if (this.extra) this.extra.head(g, this);
     if (this.id === 'rumi') { g.save(); g.translate(4, -138); g.rotate(-.05 + this.hat); ART.hat.draw(g, 0, 0, 1.02); g.restore(); }

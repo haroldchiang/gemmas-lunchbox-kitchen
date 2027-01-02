@@ -23,7 +23,7 @@ const Tea = (() => {
   async function choose(K, s) {
     const { S, card, pal, rumi } = K; await clearTable(K); const Y = 594, shelf = S.prop('tea_shelf', 400, 1300, { z: 10 }), jars = IDS.map((id, i) => S.prop('tea_jar_' + id, 400 + (i % 3 - 1) * 196, 1300, { z: 12 + (i > 2 ? 1 : 0) + i * .01, s: .64, tea: id, foot: Y + (i > 2 ? 126 : -22) }));
     Sound.ready([L(s.id, 'say'), ...IDS.map(i => L('tea', i))]); S.to(shelf, { y: Y }, .55, Ease.back); await Promise.all(jars.map((j, i) => S.wait(.1 + i * .07).then(() => { Sound.sfx('pop', { rate: 1 + i * .06, vol: .5, gap: 0 }); return S.to(j, { y: j.foot }, .5, Ease.back); })));
-    pal.act('peek', { dir: 1 }); S.ask(L(s.id, 'say')); let k = 0; const beat = S.every(1.1, () => jars[k++ % 6].squish(1.4)), hint = { mid: () => jars[(S.t / 1.8 | 0) % 6].mid() }, got = await S.tapOn(jars, { hint }); beat.stop(); S.line = null;
+    pal.act('peek', { dir: 1 }); S.ask(L(s.id, 'say')); let k = 0; const beat = S.every(2, () => jars[k++ % 6].squish(1.1)), hint = { mid: () => jars[(S.t / 1.8 | 0) % 6].mid() }, got = await S.tapOn(jars, { hint }); beat.stop(); S.line = null;
     // the friend has a sniff at it, and the narrator tells what it is
     const id = got.tea; Sound.sfx('choose'); S.layer(got, 24); S.stars(got.x, got.y - 60, 12); for (const j of jars) if (j !== got) S.to(j, { a: .35 }, .3); S.to(got, { x: 400, y: 706, s: .98 }, .45, Ease.back); pal.act('sniff'); rumi.act('nod'); brew(card, id); const words = S.say(L('tea', id)); await S.wait(1.1); S.react(pal, 'happy', { vol: .6 }); await words;
     leave(S, [shelf, ...jars.filter(j => j !== got)], 0, 760, .5); await S.to(got, { s: .2, a: 0 }, .25, Ease.in); S.drop(got);

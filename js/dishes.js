@@ -323,7 +323,7 @@ async function stickerTime(S, cast, kind) {
   // the child slides it to the star, in the next free place on the lid
   const i = top.stuck.length % 8, [x, y, r] = Boxes.spots(look)[i], spot = { x: 400 + x * K, y: 590 + y * K }; S.ask('sticker'); await S.dragTo([st], { to: { ...spot, rx: 104, ry: 88 } }); S.line = null; S.layer(st, 44); await S.to(st, { ...spot, s: lidStick(kind) * K, r }, .24, Ease.out); S.drop(st); top.stuck = [...top.stuck, kind]; Game.stickers.push(kind); Save.write(); Sound.sfx('sticker'); S.stars(spot.x, spot.y, 10); top.squish(3); Sound.sfx('fanfare'); cast.forEach((a, k) => S.wait(k * .1).then(() => S.react(a, 'happy', { quiet: k > 1 })));
   for (let k = 0; k < 40; k++) S.wait(k * .03).then(() => S.puff(pick(['fx_star', 'fx_heart', 'fx_petal']), rand(View.L, View.R), View.T - 20, { vy: rand(120, 260), vx: rand(-40, 40), vr: rand(-4, 4), life: 3.4, s: rand(.4, .8), z: 70 })); await S.wait(1.6);
-  await S.to(top, { x: 236 }, .5, Ease.io); UI.show('again'); S.ask('again'); Friends.load(FRIENDS); S.every(2.4, () => pick(cast).act(pick(['wave', 'cheer', 'clap', 'giggle']))); await new Promise(ok => { UI.onPlay = ok; }); UI.hide('again'); Sound.sfx('choose'); return 'meet';
+  await S.to(top, { x: 236 }, .5, Ease.io); UI.show('again'); S.ask('again'); Friends.load(FRIENDS); S.every(3.8, () => pick(cast).act(pick(['wave', 'cheer', 'clap', 'giggle']))); await new Promise(ok => { UI.onPlay = ok; }); UI.hide('again'); Sound.sfx('choose'); return 'meet';
 }
 
 // ================================================================ the picture menu: every dish on a few pages
