@@ -71,10 +71,10 @@ const Sound = (() => {
       me.end = () => { if (me.over) return; me.over = true; clearTimeout(safety); if (talk === me) { talk = null; duck(false); ended = performance.now(); } if (api.onLine) api.onLine(talk ? talk.id : null); ok(); };
       const rest = pause * 1000 - (performance.now() - ended); if (ctx && on.voice) load('voice/' + id + '.mp3').catch(() => {}); if (rest > 20) safety = setTimeout(go, rest); else go();
       function go() {
-        if (me.over) return; if (api.onLine) api.onLine(id); const sec = (window.VOICE_TIME || {})[id] || 2;
+        if (me.over) return; if (api.onLine) api.onLine(id); me.at = performance.now(); const sec = (window.VOICE_TIME || {})[id] || 2;
         if (!ctx || !on.voice) { safety = setTimeout(me.end, Math.min(api.reading && api.reading() ? 4 : 1.6, sec) * 1000); return; }      // time to read the subtitle
         load('voice/' + id + '.mp3').then(b => {
-          if (me.over) return; me.g = ctx.createGain(); me.g.connect(gVoice); me.node = ctx.createBufferSource(); me.node.buffer = b; me.node.connect(me.g); me.node.onended = me.end; me.node.start(); duck(true); safety = setTimeout(me.end, (b.duration + 1.5) * 1000); trim('voice/', 26);
+          if (me.over) return; me.g = ctx.createGain(); me.g.connect(gVoice); me.node = ctx.createBufferSource(); me.node.buffer = b; me.node.connect(me.g); me.node.onended = me.end; me.node.start(); me.at = performance.now(); duck(true); safety = setTimeout(me.end, (b.duration + 1.5) * 1000); trim('voice/', 26);
         }, () => { if (!me.over) spoken(me); });
       }
     });
@@ -107,6 +107,7 @@ const Sound = (() => {
   const quiet = () => { for (const n of [...loops.keys()]) loop(n, false); };
   function preload(names) { if (!ctx) return; let i = 0; const next = () => { if (i < names.length) load(sfxFile(names[i++])).catch(() => {}).then(next); }; for (let k = 0; k < 5; k++) next(); }
   function set(kind, value) { on[kind] = value; if (!ctx) return; const t = ctx.currentTime; if (kind === 'music') gMusic.gain.setTargetAtTime(value ? .5 : 0, t, .1); if (kind === 'voice') gVoice.gain.setTargetAtTime(value ? 1.15 : 0, t, .05); if (kind === 'sfx') { gSfx.gain.setTargetAtTime(value ? .8 : 0, t, .05); } }
-  const api = { unlock, wake, rest, music, say, hush, ready, ahead, sfx, loop, quiet, preload, set, on, onLine: null, get speaking() { return talk ? talk.id : null; }, get state() { return ctx ? ctx.state : 'locked'; }, get tune() { return tune && tune.name; }, stats: () => ({ decoded: buf.size, loops: [...loops.keys()] }) };
+  const api = { unlock, wake, rest, music, say, hush, ready, ahead, sfx, loop, quiet, preload, set, on, onLine: null, get speaking() { return talk ? talk.id : null; }, get told() { return talk && talk.at ? { id: talk.id, t: (performance.now() - talk.at) / 1000 } : null; },      // told: the line that is being read, and for how many seconds
+    get state() { return ctx ? ctx.state : 'locked'; }, get tune() { return tune && tune.name; }, stats: () => ({ decoded: buf.size, loops: [...loops.keys()] }) };
   return api;
 })();

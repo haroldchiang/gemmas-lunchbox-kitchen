@@ -76,7 +76,7 @@
 <script>
 // The scripts of the game, in this order. For some minutes after an update a browser may still hold files of the version before. If js/version.js is such a file, its number differs from the one here, and all files are asked for under a new address.
 (() => {
-  const page = '3.0', old = window.GAME_VERSION !== page, tail = old ? '?v=' + page : '', add = (tag, o) => document.body.append(Object.assign(document.createElement(tag), o));
+  const page = '3.1', old = window.GAME_VERSION !== page, tail = old ? '?v=' + page : '', add = (tag, o) => document.body.append(Object.assign(document.createElement(tag), o));
   if (old) add('link', { rel: 'stylesheet', href: 'css/game.css' + tail });
   for (const n of ((old ? 'version ' : '') + 'data friend_data care_data trim art_packs art shade cast softer sound stage onigiri timing tunes sources menu boxes packing blade cutting pouring dishes pantry sides_data sides surprises garnish tea friends mealtime_data mealtime care main').split(' ')) add('script', { src: 'js/' + n + '.js' + tail, async: false });
 })();
